@@ -38,7 +38,20 @@
   .aviso { font-size: .9rem; color: var(--suave); }
   .cardio { margin-top: 10px; font-weight: 600; }
   .oculto { display: none; }
+  .btn-ex { background: none; border: 0; color: var(--texto); padding: 0; margin: 0; font: inherit; font-weight: 400; text-align: left; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .btn-ex:hover { background: none; color: var(--vermelho2); }
+  .btn-ex .play { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: var(--vermelho); color: #fff; font-size: 10px; align-items: center; justify-content: center; flex: none; }
+  .btn-ex .play::after { content: ""; border-left: 8px solid #fff; border-top: 5px solid transparent; border-bottom: 5px solid transparent; margin-left: 2px; }
+  .modal { position: fixed; inset: 0; background: #000c; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .modal.oculto { display: none; }
+  .modal-caixa { background: var(--card); border: 1px solid var(--vermelho); border-radius: 12px; width: 100%; max-width: 460px; max-height: 95vh; overflow: auto; padding: 18px; position: relative; }
+  .modal-caixa h2 { padding-right: 40px; }
+  .modal canvas { width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; display: block; margin: 10px 0; }
+  .modal ul { padding-left: 20px; margin: 8px 0; }
+  .modal li { margin: 6px 0; }
+  .fechar { position: absolute; top: 10px; right: 10px; margin: 0; width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 1.2rem; line-height: 1; }
   @media print {
+    .modal { display: none !important; }
     body { background: #fff; color: #000; }
     .card { background: #fff; border: 1px solid #ccc; }
     th, .aviso { color: #333; }
@@ -93,6 +106,19 @@
   </section>
 </main>
 
+<div id="modal" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+  <div class="modal-caixa">
+    <button class="fechar" id="fechar" aria-label="Fechar">&times;</button>
+    <h2 id="modalTitulo"></h2>
+    <canvas id="modalCanvas" width="320" height="240" role="img" aria-label="Animação ilustrativa do exercício"></canvas>
+    <p class="aviso">Animação ilustrativa. Na dúvida sobre a execução, peça ajuda a um profissional.</p>
+    <strong>Dicas de execução</strong>
+    <ul id="modalDicas"></ul>
+    <a id="modalVideo" target="_blank" rel="noopener noreferrer">Ver vídeos do exercício no YouTube</a>
+  </div>
+</div>
+
+<script src="animacoes.js"></script>
 <script>
 "use strict";
 const CANAL = "https://www.youtube.com/@renatocariani";
@@ -225,7 +251,13 @@ function desenhar(objetivo, nivel) {
     t.innerHTML = "<tr><th>Exercício</th><th>Séries x reps</th><th>Descanso</th><th>Vídeo</th></tr>";
     for (const i of d.itens) {
       const tr = t.insertRow();
-      tr.insertCell().textContent = i.ex;
+      const bt = document.createElement("button");
+      bt.className = "btn-ex"; bt.type = "button";
+      bt.innerHTML = '<span class="play" aria-hidden="true"></span><span></span>';
+      bt.lastChild.textContent = i.ex;
+      bt.setAttribute("aria-label", `Ver animação: ${i.ex}`);
+      bt.onclick = () => abrirAnimacao(i);
+      tr.insertCell().appendChild(bt);
       tr.insertCell().textContent = `${i.series}x ${i.reps}`;
       tr.insertCell().textContent = i.descanso;
       const a = document.createElement("a");
@@ -244,6 +276,27 @@ function desenhar(objetivo, nivel) {
 
 $("alternar").onclick = () => definirModo(!modoCadastro);
 $("sair").onclick = sair;
+let focoAnterior = null;
+function abrirAnimacao(i) {
+  focoAnterior = document.activeElement;
+  $("modalTitulo").textContent = i.ex;
+  const ex = window.Animacoes && Animacoes.EX[i.ex];
+  $("modalDicas").replaceChildren(...(ex ? ex.dicas : []).map(d => { const li = document.createElement("li"); li.textContent = d; return li; }));
+  $("modalCanvas").classList.toggle("oculto", !ex);
+  $("modalVideo").href = i.video;
+  $("modal").classList.remove("oculto");
+  if (ex) Animacoes.iniciar($("modalCanvas"), i.ex);
+  $("fechar").focus();
+}
+function fecharAnimacao() {
+  if (window.Animacoes) Animacoes.parar();
+  $("modal").classList.add("oculto");
+  if (focoAnterior) focoAnterior.focus();
+}
+$("fechar").onclick = fecharAnimacao;
+$("modal").onclick = e => { if (e.target === $("modal")) fecharAnimacao(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("modal").classList.contains("oculto")) fecharAnimacao(); });
+
 $("gerar").onclick = () => desenhar($("objetivo").value, $("nivel").value);
 
 $("formLogin").onsubmit = async e => {
