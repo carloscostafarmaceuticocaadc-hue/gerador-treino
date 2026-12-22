@@ -1,4 +1,4 @@
-# Gerador de Treino
+# Treino Carlos Costa
 
 Plano de treino de segunda a sexta para ganhar massa ou definir, com login local e links de vídeo.
 
