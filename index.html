@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerador de Treino</title>
+<style>
+  :root { --cor:#0b6e4f; --fundo:#f3f5f4; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: var(--fundo); margin: 0; color: #1c1c1c; }
+  header { background: var(--cor); color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 1.2rem; margin: 0; }
+  main { max-width: 860px; margin: 24px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 10px; padding: 22px; box-shadow: 0 1px 4px #0002; margin-bottom: 18px; }
+  .login { max-width: 380px; margin: 40px auto; }
+  label { display: block; margin: 12px 0 4px; font-weight: 600; }
+  input, select { width: 100%; padding: 10px; border: 1px solid #bbb; border-radius: 6px; font-size: 1rem; }
+  button { background: var(--cor); color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font-size: 1rem; cursor: pointer; margin-top: 16px; }
+  button.sec { background: #fff; color: var(--cor); border: 1px solid var(--cor); }
+  header button { margin: 0; }
+  .erro { color: #b00020; min-height: 1.2em; margin-top: 8px; }
+  .link { background: none; color: var(--cor); padding: 0; text-decoration: underline; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e3e3e3; }
+  h2 { margin: 0 0 4px; color: var(--cor); }
+  .aviso { font-size: .9rem; color: #555; }
+  .cardio { margin-top: 10px; font-weight: 600; }
+  .oculto { display: none; }
+  @media print { header, #form, .sem-imprimir { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gerador de Treino</h1>
+  <div id="barra" class="oculto"><span id="ola"></span> <button id="sair" class="sec">Sair</button></div>
+</header>
+<main>
+  <!-- Login / cadastro -->
+  <section id="telaLogin" class="card login">
+    <h2 id="tituloLogin">Entrar</h2>
+    <form id="formLogin" autocomplete="on">
+      <label for="usuario">Usuário</label>
+      <input id="usuario" autocomplete="username" required>
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" autocomplete="current-password" required>
+      <div id="blocoRepetir" class="oculto">
+        <label for="senha2">Repita a senha</label>
+        <input id="senha2" type="password" autocomplete="new-password">
+      </div>
+      <div class="erro" id="erroLogin" role="alert"></div>
+      <button type="submit" id="btnLogin">Entrar</button>
+    </form>
+    <button class="link" id="alternar" type="button">Criar conta</button>
+    <p class="aviso">As contas ficam salvas só neste navegador (senha com hash PBKDF2). Serve para separar usuários, não para proteger dados sensíveis.</p>
+  </section>
+
+  <!-- App -->
+  <section id="telaApp" class="oculto">
+    <div class="card" id="form">
+      <h2>Monte seu treino (segunda a sexta)</h2>
+      <label for="objetivo">Objetivo</label>
+      <select id="objetivo">
+        <option value="massa">Ganhar massa</option>
+        <option value="definicao">Definir</option>
+      </select>
+      <label for="nivel">Nível</label>
+      <select id="nivel">
+        <option value="iniciante">Iniciante</option>
+        <option value="intermediario">Intermediário</option>
+        <option value="avancado">Avançado</option>
+      </select>
+      <button id="gerar">Gerar plano</button>
+    </div>
+    <div id="plano"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const CANAL = "https://www.youtube.com/@renatocariani";
+const DIAS = ["Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira"];
+const OBJETIVOS = {
+  massa: {nome:"Ganhar massa", reps:"8-12", descanso:"60-90s", cardio:null},
+  definicao: {nome:"Definir", reps:"12-15", descanso:"30-45s",
+    cardio:"Cardio de 20-30 min (esteira, bicicleta ou elíptico) ao final do treino"}
+};
+const SERIES = {iniciante:3, intermediario:3, avancado:4};
+const MAX_GRUPO = {iniciante:2, intermediario:3, avancado:4};
+const EXERCICIOS = {
+  peito:["Supino reto","Supino inclinado com halteres","Crucifixo","Crossover na polia"],
+  costas:["Puxada na frente","Remada curvada","Remada baixa","Pulldown com corda"],
+  ombros:["Desenvolvimento com halteres","Elevação lateral","Elevação frontal","Face pull"],
+  biceps:["Rosca direta","Rosca alternada","Rosca martelo"],
+  triceps:["Tríceps pulley","Tríceps testa","Tríceps corda"],
+  quadriceps:["Agachamento livre","Leg press","Cadeira extensora","Afundo"],
+  posterior:["Stiff","Mesa flexora","Cadeira flexora","Elevação pélvica"],
+  panturrilha:["Panturrilha em pé","Panturrilha sentado"],
+  abdomen:["Prancha abdominal","Abdominal infra","Abdominal na polia"]
+};
+const SEMANA = [
+  ["Peito e tríceps", [["peito",3],["triceps",3]]],
+  ["Costas e bíceps", [["costas",3],["biceps",3]]],
+  ["Pernas (quadríceps)", [["quadriceps",3],["panturrilha",1]]],
+  ["Ombros e abdômen", [["ombros",3],["abdomen",2]]],
+  ["Posterior de coxa e glúteos", [["posterior",3],["panturrilha",1],["abdomen",1]]]
+];
+
+function gerarPlano(objetivo, nivel) {
+  const cfg = OBJETIVOS[objetivo];
+  return SEMANA.map(([titulo, grupos], i) => {
+    const itens = [];
+    for (const [grupo, qtd0] of grupos) {
+      const qtd = Math.min(qtd0, MAX_GRUPO[nivel], EXERCICIOS[grupo].length);
+      for (const ex of EXERCICIOS[grupo].slice(0, qtd)) {
+        let series = SERIES[nivel], reps = cfg.reps;
+        if (grupo === "abdomen") { series = 3; reps = ex.includes("Prancha") ? "30-60s" : "15-20"; }
+        else if (grupo === "panturrilha") reps = "12-20";
+        itens.push({ex, series, reps, descanso: cfg.descanso,
+                    video: `${CANAL}/search?query=${encodeURIComponent(ex).replace(/%20/g, "+")}`});
+      }
+    }
+    return {dia: DIAS[i], titulo, itens};
+  });
+}
+
+// ---------- autenticação (localStorage + PBKDF2) ----------
+const CHAVE = "gerador_treino_usuarios";
+const SESSAO = "gerador_treino_sessao";
+const enc = new TextEncoder();
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+const deHex = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
+const usuarios = () => JSON.parse(localStorage.getItem(CHAVE) || "{}");
+
+async function hash(senha, salt) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(senha), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt, iterations:200000}, k, 256));
+}
+
+async function criarConta(nome, senha) {
+  if (!/^[A-Za-z0-9_.-]{3,30}$/.test(nome)) throw new Error("Usuário inválido (3-30 letras, números, _ . -).");
+  if (senha.length < 8) throw new Error("A senha precisa ter no mínimo 8 caracteres.");
+  const u = usuarios();
+  if (u[nome.toLowerCase()]) throw new Error("Esse usuário já existe.");
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  u[nome.toLowerCase()] = {nome, salt: hex(salt), hash: await hash(senha, salt)};
+  localStorage.setItem(CHAVE, JSON.stringify(u));
+  return nome;
+}
+
+async function entrar(nome, senha) {
+  const reg = usuarios()[nome.toLowerCase()];
+  const salt = reg ? deHex(reg.salt) : new Uint8Array(16);
+  const h = await hash(senha, salt);   // calcula sempre, mesmo se o usuário não existir
+  if (!reg || h !== reg.hash) throw new Error("Usuário ou senha incorretos.");
+  return reg.nome;
+}
+
+// ---------- interface ----------
+const $ = id => document.getElementById(id);
+let modoCadastro = false, falhas = 0;
+
+function definirModo(cadastro) {
+  modoCadastro = cadastro;
+  $("tituloLogin").textContent = cadastro ? "Criar conta" : "Entrar";
+  $("btnLogin").textContent = cadastro ? "Criar conta" : "Entrar";
+  $("alternar").textContent = cadastro ? "Já tenho conta" : "Criar conta";
+  $("blocoRepetir").classList.toggle("oculto", !cadastro);
+  $("senha2").required = cadastro;
+  $("senha").autocomplete = cadastro ? "new-password" : "current-password";
+  $("erroLogin").textContent = "";
+}
+
+function mostrarApp(nome) {
+  sessionStorage.setItem(SESSAO, nome);
+  $("telaLogin").classList.add("oculto");
+  $("telaApp").classList.remove("oculto");
+  $("barra").classList.remove("oculto");
+  $("ola").textContent = `Olá, ${nome}`;
+}
+
+function sair() {
+  sessionStorage.removeItem(SESSAO);
+  location.reload();
+}
+
+function desenhar(objetivo, nivel) {
+  const cfg = OBJETIVOS[objetivo];
+  const raiz = $("plano");
+  raiz.replaceChildren();
+  const cab = document.createElement("div");
+  cab.className = "card";
+  cab.innerHTML = "<h2></h2><p class='aviso'></p>";
+  cab.querySelector("h2").textContent = `Plano: ${cfg.nome} | nível ${nivel}`;
+  cab.querySelector("p").textContent = "Sábado e domingo: descanso. Aqueça 5-10 min antes de cada treino e aumente a carga aos poucos. Consulte um profissional de educação física e um médico antes de começar.";
+  const imp = document.createElement("button");
+  imp.className = "sec sem-imprimir"; imp.textContent = "Imprimir / salvar em PDF";
+  imp.onclick = () => window.print();
+  cab.appendChild(imp);
+  raiz.appendChild(cab);
+
+  for (const d of gerarPlano(objetivo, nivel)) {
+    const c = document.createElement("div");
+    c.className = "card";
+    const h = document.createElement("h2");
+    h.textContent = `${d.dia}: ${d.titulo}`;
+    const t = document.createElement("table");
+    t.innerHTML = "<tr><th>Exercício</th><th>Séries x reps</th><th>Descanso</th><th>Vídeo</th></tr>";
+    for (const i of d.itens) {
+      const tr = t.insertRow();
+      tr.insertCell().textContent = i.ex;
+      tr.insertCell().textContent = `${i.series}x ${i.reps}`;
+      tr.insertCell().textContent = i.descanso;
+      const a = document.createElement("a");
+      a.href = i.video; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "assistir";
+      tr.insertCell().appendChild(a);
+    }
+    c.append(h, t);
+    if (cfg.cardio) {
+      const p = document.createElement("p");
+      p.className = "cardio"; p.textContent = "+ " + cfg.cardio + ".";
+      c.appendChild(p);
+    }
+    raiz.appendChild(c);
+  }
+}
+
+$("alternar").onclick = () => definirModo(!modoCadastro);
+$("sair").onclick = sair;
+$("gerar").onclick = () => desenhar($("objetivo").value, $("nivel").value);
+
+$("formLogin").onsubmit = async e => {
+  e.preventDefault();
+  const erro = $("erroLogin");
+  erro.textContent = "";
+  try {
+    if (!window.crypto || !crypto.subtle) throw new Error("Este navegador não suporta criptografia (abra em https ou em um navegador atual).");
+    const nome = $("usuario").value.trim(), senha = $("senha").value;
+    if (modoCadastro) {
+      if (senha !== $("senha2").value) throw new Error("As senhas não conferem.");
+      mostrarApp(await criarConta(nome, senha));
+    } else {
+      if (falhas >= 3) throw new Error("Muitas tentativas. Recarregue a página para tentar de novo.");
+      try { mostrarApp(await entrar(nome, senha)); }
+      catch (err) { falhas++; throw err; }
+    }
+  } catch (err) {
+    erro.textContent = err.message;
+  }
+};
+
+if (!Object.keys(usuarios()).length) definirModo(true);
+const ativo = sessionStorage.getItem(SESSAO);
+if (ativo) mostrarApp(ativo);
+</script>
+</body>
+</html>
