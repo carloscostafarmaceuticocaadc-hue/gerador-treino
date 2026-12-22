@@ -3,40 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gerador de Treino</title>
+<title>Carlos Costa Treinamento</title>
+<link rel="icon" href="logo.png">
 <style>
-  :root { --cor:#0b6e4f; --fundo:#f3f5f4; }
+  :root { --vermelho:#e10600; --vermelho2:#ff2a1f; --preto:#0b0b0b; --card:#171717; --borda:#2c2c2c; --texto:#f2f2f2; --suave:#a8a8a8; }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, sans-serif; background: var(--fundo); margin: 0; color: #1c1c1c; }
-  header { background: var(--cor); color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
-  header h1 { font-size: 1.2rem; margin: 0; }
+  body { font-family: system-ui, sans-serif; background: var(--preto); margin: 0; color: var(--texto); }
+  header { background: #000; border-bottom: 3px solid var(--vermelho); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .marca { display: flex; align-items: center; gap: 12px; }
+  .marca img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; }
+  header h1 { font-size: 1.2rem; margin: 0; text-transform: uppercase; letter-spacing: 1px; }
+  header h1 span { color: var(--vermelho); }
   main { max-width: 860px; margin: 24px auto; padding: 0 16px; }
-  .card { background: #fff; border-radius: 10px; padding: 22px; box-shadow: 0 1px 4px #0002; margin-bottom: 18px; }
-  .login { max-width: 380px; margin: 40px auto; }
+  .card { background: var(--card); border: 1px solid var(--borda); border-radius: 10px; padding: 22px; margin-bottom: 18px; }
+  .login { max-width: 400px; margin: 30px auto; text-align: left; }
+  .logo-grande { display: block; width: 200px; max-width: 70%; margin: 0 auto 16px; border-radius: 18px; box-shadow: 0 0 24px #e1060055; }
   label { display: block; margin: 12px 0 4px; font-weight: 600; }
-  input, select { width: 100%; padding: 10px; border: 1px solid #bbb; border-radius: 6px; font-size: 1rem; }
-  button { background: var(--cor); color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font-size: 1rem; cursor: pointer; margin-top: 16px; }
-  button.sec { background: #fff; color: var(--cor); border: 1px solid var(--cor); }
+  input, select { width: 100%; padding: 10px; border: 1px solid var(--borda); border-radius: 6px; font-size: 1rem; background: #0f0f0f; color: var(--texto); }
+  input:focus, select:focus { outline: 2px solid var(--vermelho); border-color: var(--vermelho); }
+  button { background: var(--vermelho); color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 16px; }
+  button:hover { background: var(--vermelho2); }
+  button.sec { background: transparent; color: var(--texto); border: 1px solid var(--vermelho); }
+  button.sec:hover { background: var(--vermelho); color: #fff; }
   header button { margin: 0; }
-  .erro { color: #b00020; min-height: 1.2em; margin-top: 8px; }
-  .link { background: none; color: var(--cor); padding: 0; text-decoration: underline; margin-top: 12px; }
+  #ola { margin-right: 8px; color: var(--suave); }
+  .erro { color: var(--vermelho2); min-height: 1.2em; margin-top: 8px; }
+  .link { background: none; color: var(--vermelho2); padding: 0; text-decoration: underline; margin-top: 12px; font-weight: 400; }
+  .link:hover { background: none; color: #fff; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e3e3e3; }
-  h2 { margin: 0 0 4px; color: var(--cor); }
-  .aviso { font-size: .9rem; color: #555; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--borda); }
+  th { color: var(--suave); font-size: .9rem; text-transform: uppercase; }
+  a { color: var(--vermelho2); font-weight: 600; }
+  h2 { margin: 0 0 4px; color: var(--vermelho); }
+  .aviso { font-size: .9rem; color: var(--suave); }
   .cardio { margin-top: 10px; font-weight: 600; }
   .oculto { display: none; }
-  @media print { header, #form, .sem-imprimir { display: none; } }
+  @media print {
+    body { background: #fff; color: #000; }
+    .card { background: #fff; border: 1px solid #ccc; }
+    th, .aviso { color: #333; }
+    header, #form, .sem-imprimir { display: none; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>Gerador de Treino</h1>
+  <div class="marca"><img src="logo.png" alt="" onerror="this.remove()"><h1>Carlos Costa <span>Treinamento</span></h1></div>
   <div id="barra" class="oculto"><span id="ola"></span> <button id="sair" class="sec">Sair</button></div>
 </header>
 <main>
   <!-- Login / cadastro -->
   <section id="telaLogin" class="card login">
+    <img class="logo-grande" src="logo.png" alt="Carlos Costa Treinamento" onerror="this.remove()">
     <h2 id="tituloLogin">Entrar</h2>
     <form id="formLogin" autocomplete="on">
       <label for="usuario">Usuário</label>
