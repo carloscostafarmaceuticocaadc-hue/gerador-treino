@@ -15,7 +15,7 @@ grant execute on function auth.uid() to anon, authenticated;
 `);
 // no Supabase, o schema public já dá estes acessos por padrão às tabelas novas
 await db.exec(`alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;`);
-const sql = fs.readFileSync("new URL("./schema.sql", import.meta.url)", "utf8");
+const sql = fs.readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
 await db.exec(sql); await db.exec(sql);
 ok("schema roda duas vezes sem erro", true);
 const ins = async (email, meta) => (await db.query(`insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id`, [email, meta])).rows[0].id;
