@@ -60,6 +60,16 @@ create trigger ao_cadastrar
   after insert on auth.users
   for each row execute function public.criar_perfil();
 
+-- Cria o perfil de quem se cadastrou antes deste arquivo ser rodado
+insert into public.perfis (id, nome, whatsapp, email)
+select u.id,
+       coalesce(nullif(trim(u.raw_user_meta_data ->> 'nome'), ''), split_part(u.email, '@', 1)),
+       nullif(regexp_replace(coalesce(u.raw_user_meta_data ->> 'whatsapp', ''), '\D', '', 'g'), ''),
+       u.email
+from auth.users u
+where u.email is not null
+on conflict (id) do nothing;
+
 -- 4. Regras de acesso (Row Level Security): cada aluno só vê e altera os próprios dados.
 alter table public.perfis enable row level security;
 alter table public.planos enable row level security;
