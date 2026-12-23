@@ -28,6 +28,12 @@
   header button { margin: 0; }
   #ola { margin-right: 8px; color: var(--suave); }
   .erro { color: var(--vermelho2); min-height: 1.2em; margin-top: 8px; }
+  .ok { color: #4caf50; margin-top: 4px; }
+  .ok:empty { display: none; }
+  .tabela-rolagem { overflow-x: auto; margin-top: 12px; }
+  #barra { display: flex; align-items: center; gap: 8px; }
+  #barra.oculto { display: none; }
+  .salvo { font-size: .9rem; color: var(--suave); margin-left: 10px; }
   .link { background: none; color: var(--vermelho2); padding: 0; text-decoration: underline; margin-top: 12px; font-weight: 400; }
   .link:hover { background: none; color: #fff; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; }
@@ -62,27 +68,47 @@
 <body>
 <header>
   <div class="marca"><img src="logo.png" alt="" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='https://raw.githubusercontent.com/carloscostafarmaceuticocaadc-hue/gerador-treino/main/logo.png'}else{this.remove()}"><h1>Treino <span>Carlos Costa</span></h1></div>
-  <div id="barra" class="oculto"><span id="ola"></span> <button id="sair" class="sec">Sair</button></div>
+  <div id="barra" class="oculto"><span id="ola"></span> <button id="btnAdmin" class="sec oculto" type="button">Alunos</button> <button id="sair" class="sec" type="button">Sair</button></div>
 </header>
 <main>
   <!-- Login / cadastro -->
   <section id="telaLogin" class="card login">
     <img class="logo-grande" src="logo.png" alt="Treino Carlos Costa" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='https://raw.githubusercontent.com/carloscostafarmaceuticocaadc-hue/gerador-treino/main/logo.png'}else{this.remove()}">
     <h2 id="tituloLogin">Entrar</h2>
-    <form id="formLogin" autocomplete="on">
-      <label for="usuario">Usuário</label>
-      <input id="usuario" autocomplete="username" required>
-      <label for="senha">Senha</label>
-      <input id="senha" type="password" autocomplete="current-password" required>
+    <form id="formLogin" autocomplete="on" novalidate>
+      <div id="blocoCadastro" class="oculto">
+        <label for="nome">Nome</label>
+        <input id="nome" autocomplete="name" maxlength="80">
+        <label for="whatsapp">WhatsApp (com DDD)</label>
+        <input id="whatsapp" type="tel" inputmode="numeric" autocomplete="tel" placeholder="11999998888" maxlength="20">
+      </div>
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <div id="blocoSenha">
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" autocomplete="current-password" minlength="8">
+      </div>
       <div id="blocoRepetir" class="oculto">
         <label for="senha2">Repita a senha</label>
         <input id="senha2" type="password" autocomplete="new-password">
       </div>
       <div class="erro" id="erroLogin" role="alert"></div>
+      <div class="ok" id="okLogin" role="status"></div>
       <button type="submit" id="btnLogin">Entrar</button>
     </form>
-    <button class="link" id="alternar" type="button">Criar conta</button>
-    <p class="aviso">As contas ficam salvas só neste navegador (senha com hash PBKDF2). Serve para separar usuários, não para proteger dados sensíveis.</p>
+    <button class="link" id="alternar" type="button">Criar conta</button><br>
+    <button class="link" id="esqueci" type="button">Esqueci minha senha</button>
+  </section>
+
+  <!-- Nova senha (link de recuperação do e-mail) -->
+  <section id="telaNovaSenha" class="card login oculto">
+    <h2>Criar nova senha</h2>
+    <form id="formNovaSenha">
+      <label for="novaSenha">Nova senha (mínimo 8 caracteres)</label>
+      <input id="novaSenha" type="password" autocomplete="new-password" minlength="8" required>
+      <div class="erro" id="erroNovaSenha" role="alert"></div>
+      <button type="submit">Salvar nova senha</button>
+    </form>
   </section>
 
   <!-- App -->
@@ -104,6 +130,18 @@
     </div>
     <div id="plano"></div>
   </section>
+
+  <!-- Administrador -->
+  <section id="telaAdmin" class="oculto">
+    <div class="card">
+      <h2>Alunos cadastrados</h2>
+      <p class="aviso" id="resumoAlunos"></p>
+      <label for="buscaAluno">Buscar por nome, e-mail ou WhatsApp</label>
+      <input id="buscaAluno" type="search">
+      <div class="tabela-rolagem"><table id="tabelaAlunos"></table></div>
+      <button class="sec" id="exportar" type="button">Baixar lista (CSV para Excel)</button>
+    </div>
+  </section>
 </main>
 
 <div id="modal" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
@@ -118,6 +156,8 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
 <script src="animacoes.js"></script>
 <script>
 "use strict";
@@ -167,64 +207,131 @@ function gerarPlano(objetivo, nivel) {
   });
 }
 
-// ---------- autenticação (localStorage + PBKDF2) ----------
-const CHAVE = "gerador_treino_usuarios";
-const SESSAO = "gerador_treino_sessao";
-const enc = new TextEncoder();
-const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
-const deHex = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
-const usuarios = () => JSON.parse(localStorage.getItem(CHAVE) || "{}");
+// ---------- conexão com o Supabase ----------
+const $ = id => document.getElementById(id);
+const CFG = window.SUPABASE_CONFIG || {};
+const sb = (CFG.url && CFG.anonKey && window.supabase) ? window.supabase.createClient(CFG.url, CFG.anonKey) : null;
+let usuarioAtual = null, ehAdmin = false, modoCadastro = false, modoRecuperar = false;
 
-async function hash(senha, salt) {
-  const k = await crypto.subtle.importKey("raw", enc.encode(senha), "PBKDF2", false, ["deriveBits"]);
-  return hex(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt, iterations:200000}, k, 256));
-}
-
-async function criarConta(nome, senha) {
-  if (!/^[A-Za-z0-9_.-]{3,30}$/.test(nome)) throw new Error("Usuário inválido (3-30 letras, números, _ . -).");
-  if (senha.length < 8) throw new Error("A senha precisa ter no mínimo 8 caracteres.");
-  const u = usuarios();
-  if (u[nome.toLowerCase()]) throw new Error("Esse usuário já existe.");
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  u[nome.toLowerCase()] = {nome, salt: hex(salt), hash: await hash(senha, salt)};
-  localStorage.setItem(CHAVE, JSON.stringify(u));
-  return nome;
-}
-
-async function entrar(nome, senha) {
-  const reg = usuarios()[nome.toLowerCase()];
-  const salt = reg ? deHex(reg.salt) : new Uint8Array(16);
-  const h = await hash(senha, salt);   // calcula sempre, mesmo se o usuário não existir
-  if (!reg || h !== reg.hash) throw new Error("Usuário ou senha incorretos.");
-  return reg.nome;
-}
+const MENSAGENS = {
+  "Invalid login credentials": "E-mail ou senha incorretos.",
+  "Email not confirmed": "Confirme seu e-mail antes de entrar (veja a caixa de entrada e o spam).",
+  "User already registered": "Já existe uma conta com esse e-mail.",
+  "Password should be at least 6 characters.": "A senha precisa ter no mínimo 8 caracteres.",
+  "Email rate limit exceeded": "Muitas tentativas. Aguarde alguns minutos e tente de novo."
+};
+const traduzir = err => MENSAGENS[err && err.message] || (err && err.message) || "Erro inesperado. Tente de novo.";
 
 // ---------- interface ----------
-const $ = id => document.getElementById(id);
-let modoCadastro = false, falhas = 0;
-
-function definirModo(cadastro) {
-  modoCadastro = cadastro;
-  $("tituloLogin").textContent = cadastro ? "Criar conta" : "Entrar";
-  $("btnLogin").textContent = cadastro ? "Criar conta" : "Entrar";
-  $("alternar").textContent = cadastro ? "Já tenho conta" : "Criar conta";
-  $("blocoRepetir").classList.toggle("oculto", !cadastro);
-  $("senha2").required = cadastro;
-  $("senha").autocomplete = cadastro ? "new-password" : "current-password";
-  $("erroLogin").textContent = "";
+function definirModo(modo) {
+  modoCadastro = modo === "cadastro"; modoRecuperar = modo === "recuperar";
+  $("tituloLogin").textContent = modoCadastro ? "Criar conta" : modoRecuperar ? "Recuperar senha" : "Entrar";
+  $("btnLogin").textContent = modoCadastro ? "Criar conta" : modoRecuperar ? "Enviar link por e-mail" : "Entrar";
+  $("alternar").textContent = modoCadastro || modoRecuperar ? "Já tenho conta" : "Criar conta";
+  $("esqueci").classList.toggle("oculto", modoRecuperar);
+  $("blocoCadastro").classList.toggle("oculto", !modoCadastro);
+  $("blocoRepetir").classList.toggle("oculto", !modoCadastro);
+  $("blocoSenha").classList.toggle("oculto", modoRecuperar);
+  $("senha").autocomplete = modoCadastro ? "new-password" : "current-password";
+  $("erroLogin").textContent = ""; $("okLogin").textContent = "";
 }
 
-function mostrarApp(nome) {
-  sessionStorage.setItem(SESSAO, nome);
-  $("telaLogin").classList.add("oculto");
-  $("telaApp").classList.remove("oculto");
-  $("barra").classList.remove("oculto");
-  $("ola").textContent = `Olá, ${nome}`;
+function mostrar(tela) {
+  for (const t of ["telaLogin", "telaNovaSenha", "telaApp", "telaAdmin"]) $(t).classList.toggle("oculto", t !== tela);
+  $("barra").classList.toggle("oculto", tela === "telaLogin" || tela === "telaNovaSenha");
+  $("btnAdmin").textContent = tela === "telaAdmin" ? "Meu treino" : "Alunos";
 }
 
-function sair() {
-  sessionStorage.removeItem(SESSAO);
-  location.reload();
+async function entrarNoApp(user) {
+  usuarioAtual = user;
+  const [{ data: perfil }, { data: plano }, { data: admin }] = await Promise.all([
+    sb.from("perfis").select("nome").eq("id", user.id).maybeSingle(),
+    sb.from("planos").select("objetivo, nivel").eq("user_id", user.id).maybeSingle(),
+    sb.from("admins").select("user_id").eq("user_id", user.id).maybeSingle()
+  ]);
+  ehAdmin = !!admin;
+  $("ola").textContent = `Olá, ${(perfil && perfil.nome) || user.email}`;
+  $("btnAdmin").classList.toggle("oculto", !ehAdmin);
+  mostrar("telaApp");
+  if (plano) {
+    $("objetivo").value = plano.objetivo; $("nivel").value = plano.nivel;
+    desenhar(plano.objetivo, plano.nivel);
+  }
+}
+
+async function sair() {
+  await sb.auth.signOut();
+  usuarioAtual = null; ehAdmin = false;
+  $("plano").replaceChildren(); $("senha").value = ""; $("senha2").value = "";
+  definirModo("login"); mostrar("telaLogin");
+}
+
+async function gerarESalvar() {
+  const objetivo = $("objetivo").value, nivel = $("nivel").value;
+  desenhar(objetivo, nivel);
+  if (!usuarioAtual) return;
+  const { error } = await sb.from("planos").upsert({ user_id: usuarioAtual.id, objetivo, nivel, atualizado_em: new Date().toISOString() });
+  const aviso = document.createElement("span");
+  aviso.className = "salvo";
+  aviso.textContent = error ? "Não foi possível salvar o plano na sua conta." : "Plano salvo na sua conta.";
+  const h2 = document.querySelector("#plano .card h2");
+  if (h2) h2.after(aviso);
+}
+
+// ---------- administrador ----------
+let alunos = [];
+const NOME_OBJ = { massa: "Ganhar massa", definicao: "Definir" };
+const NOME_NIVEL = { iniciante: "Iniciante", intermediario: "Intermediário", avancado: "Avançado" };
+const data = iso => iso ? new Date(iso).toLocaleDateString("pt-BR") : "";
+
+async function abrirAdmin() {
+  mostrar("telaAdmin");
+  $("resumoAlunos").textContent = "Carregando...";
+  const [{ data: perfis, error }, { data: planos }] = await Promise.all([
+    sb.from("perfis").select("id, nome, email, whatsapp, criado_em").order("criado_em", { ascending: false }),
+    sb.from("planos").select("user_id, objetivo, nivel, atualizado_em")
+  ]);
+  if (error) { $("resumoAlunos").textContent = "Erro ao carregar alunos: " + traduzir(error); return; }
+  const porId = Object.fromEntries((planos || []).map(p => [p.user_id, p]));
+  alunos = perfis.map(p => ({ ...p, plano: porId[p.id] }));
+  desenharAlunos();
+}
+
+function desenharAlunos() {
+  const termo = $("buscaAluno").value.trim().toLowerCase();
+  const lista = alunos.filter(a => !termo || [a.nome, a.email, a.whatsapp].some(x => (x || "").toLowerCase().includes(termo)));
+  $("resumoAlunos").textContent = `${alunos.length} aluno(s) cadastrado(s)` + (termo ? `, ${lista.length} encontrado(s)` : "") + ".";
+  const t = $("tabelaAlunos");
+  t.innerHTML = "<tr><th>Nome</th><th>E-mail</th><th>WhatsApp</th><th>Cadastro</th><th>Plano atual</th></tr>";
+  for (const a of lista) {
+    const tr = t.insertRow();
+    tr.insertCell().textContent = a.nome;
+    tr.insertCell().textContent = a.email;
+    const w = tr.insertCell();
+    if (a.whatsapp) {
+      const link = document.createElement("a");
+      const numero = a.whatsapp.length <= 11 ? "55" + a.whatsapp : a.whatsapp;
+      link.href = "https://wa.me/" + numero; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = a.whatsapp;
+      w.appendChild(link);
+    }
+    tr.insertCell().textContent = data(a.criado_em);
+    tr.insertCell().textContent = a.plano ? `${NOME_OBJ[a.plano.objetivo]}, ${NOME_NIVEL[a.plano.nivel]} (${data(a.plano.atualizado_em)})` : "Ainda não gerou";
+  }
+}
+
+function exportarCSV() {
+  const esc = x => {
+    let v = String(x ?? "");
+    if (/^[=+\-@]/.test(v)) v = "'" + v;           // evita fórmulas ao abrir no Excel
+    return '"' + v.replace(/"/g, '""') + '"';
+  };
+  const linhas = [["Nome", "E-mail", "WhatsApp", "Cadastro", "Objetivo", "Nível", "Plano atualizado em"]]
+    .concat(alunos.map(a => [a.nome, a.email, a.whatsapp, data(a.criado_em),
+      a.plano ? NOME_OBJ[a.plano.objetivo] : "", a.plano ? NOME_NIVEL[a.plano.nivel] : "", a.plano ? data(a.plano.atualizado_em) : ""]));
+  const csv = "\ufeff" + linhas.map(l => l.map(esc).join(";")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = Object.assign(document.createElement("a"), { href: url, download: "alunos-treino-carlos-costa.csv" });
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
 }
 
 function desenhar(objetivo, nivel) {
@@ -274,8 +381,12 @@ function desenhar(objetivo, nivel) {
   }
 }
 
-$("alternar").onclick = () => definirModo(!modoCadastro);
+$("alternar").onclick = () => definirModo(modoCadastro || modoRecuperar ? "login" : "cadastro");
+$("esqueci").onclick = () => definirModo("recuperar");
 $("sair").onclick = sair;
+$("btnAdmin").onclick = () => $("telaAdmin").classList.contains("oculto") ? abrirAdmin() : mostrar("telaApp");
+$("buscaAluno").oninput = desenharAlunos;
+$("exportar").onclick = exportarCSV;
 let focoAnterior = null;
 function abrirAnimacao(i) {
   focoAnterior = document.activeElement;
@@ -297,31 +408,71 @@ $("fechar").onclick = fecharAnimacao;
 $("modal").onclick = e => { if (e.target === $("modal")) fecharAnimacao(); };
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("modal").classList.contains("oculto")) fecharAnimacao(); });
 
-$("gerar").onclick = () => desenhar($("objetivo").value, $("nivel").value);
+$("gerar").onclick = gerarESalvar;
 
 $("formLogin").onsubmit = async e => {
   e.preventDefault();
-  const erro = $("erroLogin");
-  erro.textContent = "";
+  const erro = $("erroLogin"), ok = $("okLogin"), botao = $("btnLogin");
+  erro.textContent = ""; ok.textContent = "";
+  const email = $("email").value.trim().toLowerCase(), senha = $("senha").value;
   try {
-    if (!window.crypto || !crypto.subtle) throw new Error("Este navegador não suporta criptografia (abra em https ou em um navegador atual).");
-    const nome = $("usuario").value.trim(), senha = $("senha").value;
-    if (modoCadastro) {
-      if (senha !== $("senha2").value) throw new Error("As senhas não conferem.");
-      mostrarApp(await criarConta(nome, senha));
-    } else {
-      if (falhas >= 3) throw new Error("Muitas tentativas. Recarregue a página para tentar de novo.");
-      try { mostrarApp(await entrar(nome, senha)); }
-      catch (err) { falhas++; throw err; }
+    if (!sb) throw new Error("O site ainda não está ligado à base de usuários (falta configurar o config.js).");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Digite um e-mail válido.");
+    botao.disabled = true;
+    const voltar = location.origin + location.pathname;
+    if (modoRecuperar) {
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: voltar });
+      if (error) throw error;
+      ok.textContent = "Se esse e-mail estiver cadastrado, você vai receber um link para criar uma nova senha.";
+      return;
     }
+    if (senha.length < 8) throw new Error("A senha precisa ter no mínimo 8 caracteres.");
+    if (modoCadastro) {
+      const nome = $("nome").value.trim(), whatsapp = $("whatsapp").value.replace(/\D/g, "");
+      if (nome.length < 2) throw new Error("Digite seu nome.");
+      if (whatsapp && !/^[0-9]{10,13}$/.test(whatsapp)) throw new Error("WhatsApp inválido: use DDD + número, só números.");
+      if (senha !== $("senha2").value) throw new Error("As senhas não conferem.");
+      const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome, whatsapp }, emailRedirectTo: voltar } });
+      if (error) throw error;
+      if (data.session) return;                     // confirmação de e-mail desligada: já entra
+      if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error("Já existe uma conta com esse e-mail.");
+      definirModo("login"); $("okLogin").textContent = "Conta criada! Confirme pelo link enviado ao seu e-mail e depois entre aqui.";
+      return;
+    }
+    const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+    if (error) throw error;
   } catch (err) {
-    erro.textContent = err.message;
+    erro.textContent = traduzir(err);
+  } finally {
+    botao.disabled = false;
   }
 };
 
-if (!Object.keys(usuarios()).length) definirModo(true);
-const ativo = sessionStorage.getItem(SESSAO);
-if (ativo) mostrarApp(ativo);
+$("formNovaSenha").onsubmit = async e => {
+  e.preventDefault();
+  const senha = $("novaSenha").value;
+  if (senha.length < 8) { $("erroNovaSenha").textContent = "A senha precisa ter no mínimo 8 caracteres."; return; }
+  const { data, error } = await sb.auth.updateUser({ password: senha });
+  if (error) { $("erroNovaSenha").textContent = traduzir(error); return; }
+  history.replaceState(null, "", location.pathname);
+  entrarNoApp(data.user);
+};
+
+if (!sb) {
+  definirModo("login");
+  $("erroLogin").textContent = "Base de usuários ainda não configurada.";
+} else {
+  let recuperando = false;
+  sb.auth.onAuthStateChange((evento, sessao) => {
+    // os callbacks do Supabase não devem fazer chamadas diretas; adiamos com setTimeout
+    setTimeout(() => {
+      if (evento === "PASSWORD_RECOVERY") { recuperando = true; mostrar("telaNovaSenha"); return; }
+      if (recuperando) return;
+      if (sessao && sessao.user && (!usuarioAtual || usuarioAtual.id !== sessao.user.id)) entrarNoApp(sessao.user);
+      if (!sessao && evento === "INITIAL_SESSION") { definirModo("login"); mostrar("telaLogin"); }
+    }, 0);
+  });
+}
 </script>
 </body>
 </html>
