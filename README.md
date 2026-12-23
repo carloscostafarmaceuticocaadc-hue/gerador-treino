@@ -26,3 +26,8 @@ As contas da versão web ficam só no navegador (localStorage).
 - Cadastro exige consentimento; contas antigas aceitam no próximo login. Sem consentimento, o banco recusa a avaliação de saúde.
 - O aluno pode excluir a própria conta (função `excluir_minha_conta`), o que apaga perfil, plano e avaliação.
 - Preencha `contato` em `config.js` com o e-mail ou WhatsApp para assuntos de dados pessoais.
+
+## Layout e aplicativo
+
+- Menu lateral (Avaliação, Meu protocolo, Meu treino, Alunos para o administrador, Minha senha e Sair); no celular abre pelo botão ☰.
+- "Baixar app": o site pode ser instalado como aplicativo (`manifest.webmanifest`, `sw.js`, ícones `icone-*.png`).
