@@ -11,6 +11,10 @@ create table if not exists public.perfis (
   criado_em  timestamptz not null default now()
 );
 
+-- Consentimento LGPD (versão do texto aceito e quando foi aceito)
+alter table public.perfis add column if not exists consentimento_em timestamptz;
+alter table public.perfis add column if not exists consentimento_versao text check (char_length(consentimento_versao) <= 20);
+
 -- 2. Último plano gerado por cada aluno
 create table if not exists public.planos (
   user_id       uuid primary key references auth.users (id) on delete cascade,
@@ -43,12 +47,14 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.perfis (id, nome, whatsapp, email)
+  insert into public.perfis (id, nome, whatsapp, email, consentimento_em, consentimento_versao)
   values (
     new.id,
     coalesce(nullif(trim(new.raw_user_meta_data ->> 'nome'), ''), split_part(new.email, '@', 1)),
     nullif(regexp_replace(coalesce(new.raw_user_meta_data ->> 'whatsapp', ''), '\D', '', 'g'), ''),
-    new.email
+    new.email,
+    case when nullif(new.raw_user_meta_data ->> 'consentimento', '') is not null then now() end,
+    left(nullif(new.raw_user_meta_data ->> 'consentimento', ''), 20)
   )
   on conflict (id) do nothing;
   return new;
@@ -69,6 +75,50 @@ select u.id,
 from auth.users u
 where u.email is not null
 on conflict (id) do nothing;
+
+-- LGPD: consentimento e exclusão da conta pelo próprio aluno
+create or replace function public.tem_consentimento()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.perfis where id = auth.uid() and consentimento_em is not null);
+$$;
+
+-- O aluno registra que aceitou a Política de Privacidade (a data é sempre a do servidor)
+create or replace function public.registrar_consentimento(versao text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then raise exception 'login necessário'; end if;
+  update public.perfis
+     set consentimento_em = now(), consentimento_versao = left(versao, 20)
+   where id = auth.uid();
+end;
+$$;
+
+-- O aluno apaga a própria conta; perfil, plano e avaliação são apagados junto (on delete cascade)
+create or replace function public.excluir_minha_conta()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then raise exception 'login necessário'; end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke execute on function public.registrar_consentimento(text) from public, anon;
+revoke execute on function public.excluir_minha_conta() from public, anon;
+grant execute on function public.registrar_consentimento(text) to authenticated;
+grant execute on function public.excluir_minha_conta() to authenticated;
 
 -- 4. Regras de acesso (Row Level Security): cada aluno só vê e altera os próprios dados.
 alter table public.perfis enable row level security;
@@ -128,11 +178,11 @@ create policy "ver propria avaliacao ou admin" on public.avaliacoes
 
 drop policy if exists "criar propria avaliacao" on public.avaliacoes;
 create policy "criar propria avaliacao" on public.avaliacoes
-  for insert with check (user_id = auth.uid());
+  for insert with check (user_id = auth.uid() and public.tem_consentimento());
 
 drop policy if exists "atualizar propria avaliacao" on public.avaliacoes;
 create policy "atualizar propria avaliacao" on public.avaliacoes
-  for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid() and public.tem_consentimento());
 
 -- Atualiza o cache da API para as tabelas novas aparecerem na hora
 notify pgrst, 'reload schema';

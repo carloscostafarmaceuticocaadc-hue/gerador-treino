@@ -53,6 +53,9 @@
   .card h3 { color: #fff; }
   .acoes { display: flex; flex-wrap: wrap; gap: 10px; }
   .acoes button { margin-top: 12px; }
+  .consentimento { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: .92rem; margin-top: 14px; cursor: pointer; }
+  .consentimento input { width: auto; margin-top: 4px; accent-color: var(--vermelho); flex: none; }
+  #excluirConta { border-color: #7a0a06; color: var(--suave); }
   .salvo { font-size: .9rem; color: var(--suave); margin-left: 10px; }
   .link { background: none; color: var(--vermelho2); padding: 0; text-decoration: underline; margin-top: 12px; font-weight: 400; }
   .link:hover { background: none; color: #fff; }
@@ -104,6 +107,7 @@
         <input id="nome" autocomplete="name" maxlength="80">
         <label for="whatsapp">WhatsApp (com DDD)</label>
         <input id="whatsapp" type="tel" inputmode="numeric" autocomplete="tel" placeholder="11999998888" maxlength="20">
+        <label class="consentimento"><input type="checkbox" id="consentimento"> <span>Autorizo o Treino Carlos Costa a usar meus dados, inclusive os de saúde (peso, medidas e condições que eu informar), para montar meu treino e protocolo e para o treinador acompanhar minha evolução, conforme a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>. Sei que posso excluir minha conta e meus dados quando quiser.</span></label>
       </div>
       <label for="email">E-mail</label>
       <input id="email" type="email" autocomplete="email" required>
@@ -121,6 +125,19 @@
     </form>
     <button class="link" id="alternar" type="button">Criar conta</button><br>
     <button class="link" id="esqueci" type="button">Esqueci minha senha</button>
+    <p class="aviso"><a href="privacidade.html">Política de Privacidade</a></p>
+  </section>
+
+  <!-- Consentimento LGPD (contas criadas antes da política) -->
+  <section id="telaConsentimento" class="card login oculto">
+    <h2>Autorização de uso dos dados</h2>
+    <p>Para continuar, precisamos da sua autorização para usar seus dados, como pede a Lei Geral de Proteção de Dados (LGPD).</p>
+    <label class="consentimento"><input type="checkbox" id="consentimento2"> <span>Autorizo o Treino Carlos Costa a usar meus dados, inclusive os de saúde (peso, medidas e condições que eu informar), para montar meu treino e protocolo e para o treinador acompanhar minha evolução, conforme a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>. Sei que posso excluir minha conta e meus dados quando quiser.</span></label>
+    <div class="erro" id="erroConsentimento" role="alert"></div>
+    <div class="acoes">
+      <button type="button" id="aceitarConsentimento">Aceitar e continuar</button>
+      <button type="button" class="sec" id="recusarConsentimento">Não aceito: excluir minha conta</button>
+    </div>
   </section>
 
   <!-- Nova senha (link de recuperação do e-mail) -->
@@ -178,6 +195,12 @@
       <button id="gerar">Gerar plano</button>
     </div>
     <div id="plano"></div>
+    <div class="card sem-imprimir" id="minhaConta">
+      <h2>Minha conta e meus dados</h2>
+      <p class="aviso">Seus dados são usados só para o seu treino e protocolo. Veja a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
+      <button type="button" class="sec" id="excluirConta">Excluir minha conta e meus dados</button>
+      <div class="erro" id="erroExcluir" role="alert"></div>
+    </div>
   </section>
 
   <!-- Administrador -->
@@ -292,15 +315,15 @@ function definirModo(modo) {
 }
 
 function mostrar(tela) {
-  for (const t of ["telaLogin", "telaNovaSenha", "telaApp", "telaAdmin"]) $(t).classList.toggle("oculto", t !== tela);
-  $("barra").classList.toggle("oculto", tela === "telaLogin" || tela === "telaNovaSenha");
+  for (const t of ["telaLogin", "telaNovaSenha", "telaConsentimento", "telaApp", "telaAdmin"]) $(t).classList.toggle("oculto", t !== tela);
+  $("barra").classList.toggle("oculto", ["telaLogin", "telaNovaSenha", "telaConsentimento"].includes(tela));
   $("btnAdmin").textContent = tela === "telaAdmin" ? "Meu treino" : "Alunos";
 }
 
 async function entrarNoApp(user) {
   usuarioAtual = user;
   const [{ data: perfil }, { data: plano }, { data: admin }, { data: avaliacao }] = await Promise.all([
-    sb.from("perfis").select("nome").eq("id", user.id).maybeSingle(),
+    sb.from("perfis").select("nome, consentimento_em, consentimento_versao").eq("id", user.id).maybeSingle(),
     sb.from("planos").select("objetivo, nivel").eq("user_id", user.id).maybeSingle(),
     sb.from("admins").select("user_id").eq("user_id", user.id).maybeSingle(),
     sb.from("avaliacoes").select("*").eq("user_id", user.id).maybeSingle()
@@ -310,6 +333,11 @@ async function entrarNoApp(user) {
   ehAdmin = !!admin;
   $("ola").textContent = `Olá, ${(perfil && perfil.nome) || user.email}`;
   $("btnAdmin").classList.toggle("oculto", !ehAdmin);
+  if (!perfil || !perfil.consentimento_em || perfil.consentimento_versao !== VERSAO_POLITICA) {
+    $("consentimento2").checked = false; $("erroConsentimento").textContent = "";
+    mostrar("telaConsentimento");
+    return;
+  }
   mostrar("telaApp");
   if (avaliacaoAtual) { preencherAvaliacao(avaliacaoAtual); mostrarProtocolo(); }
   else abrirAvaliacao(false);
@@ -318,6 +346,28 @@ async function entrarNoApp(user) {
     desenhar(plano.objetivo, plano.nivel);
   }
 }
+
+const VERSAO_POLITICA = "v1";
+
+$("aceitarConsentimento").onclick = async () => {
+  if (!$("consentimento2").checked) { $("erroConsentimento").textContent = "Marque a caixa de autorização para continuar."; return; }
+  $("aceitarConsentimento").disabled = true;
+  const { error } = await sb.rpc("registrar_consentimento", { versao: VERSAO_POLITICA });
+  $("aceitarConsentimento").disabled = false;
+  if (error) { $("erroConsentimento").textContent = "Não foi possível registrar: " + traduzir(error); return; }
+  entrarNoApp(usuarioAtual);
+};
+
+async function excluirConta(erroEl) {
+  const ok = confirm("Excluir sua conta apaga para sempre seu cadastro, sua avaliação e seu plano de treino. Isso não pode ser desfeito.\n\nDeseja excluir?");
+  if (!ok) return;
+  const { error } = await sb.rpc("excluir_minha_conta");
+  if (error) { erroEl.textContent = "Não foi possível excluir: " + traduzir(error); return; }
+  await sair();
+  $("okLogin").textContent = "Sua conta e seus dados foram excluídos.";
+}
+$("recusarConsentimento").onclick = () => excluirConta($("erroConsentimento"));
+$("excluirConta").onclick = () => excluirConta($("erroExcluir"));
 
 async function sair() {
   await sb.auth.signOut();
@@ -655,7 +705,8 @@ $("formLogin").onsubmit = async e => {
       if (nome.length < 2) throw new Error("Digite seu nome.");
       if (whatsapp && !/^[0-9]{10,13}$/.test(whatsapp)) throw new Error("WhatsApp inválido: use DDD + número, só números.");
       if (senha !== $("senha2").value) throw new Error("As senhas não conferem.");
-      const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome, whatsapp }, emailRedirectTo: voltar } });
+      if (!$("consentimento").checked) throw new Error("Para criar a conta, marque a caixa de autorização de uso dos dados.");
+      const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome, whatsapp, consentimento: VERSAO_POLITICA }, emailRedirectTo: voltar } });
       if (error) throw error;
       if (data.session) return;                     // confirmação de e-mail desligada: já entra
       if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error("Já existe uma conta com esse e-mail.");

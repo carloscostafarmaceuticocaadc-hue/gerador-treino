@@ -19,3 +19,10 @@ As contas da versão web ficam só no navegador (localStorage).
 - `protocolo.js`: calcula IMC, gasto calórico (Mifflin-St Jeor), meta de calorias, macros, água e um cardápio de exemplo a partir da avaliação do aluno. Menores de 18 anos e condições de risco não recebem dieta.
 - Testes: `node --test teste-protocolo.js`.
 - Tabela `avaliacoes` no `supabase/schema.sql` (rode o arquivo de novo no SQL Editor para criá-la).
+
+## Privacidade (LGPD)
+
+- `privacidade.html`: Política de Privacidade (texto-base; recomenda-se revisão por advogado).
+- Cadastro exige consentimento; contas antigas aceitam no próximo login. Sem consentimento, o banco recusa a avaliação de saúde.
+- O aluno pode excluir a própria conta (função `excluir_minha_conta`), o que apaga perfil, plano e avaliação.
+- Preencha `contato` em `config.js` com o e-mail ou WhatsApp para assuntos de dados pessoais.
