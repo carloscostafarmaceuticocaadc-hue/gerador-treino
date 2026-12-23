@@ -62,6 +62,24 @@
   .consentimento { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: .92rem; margin-top: 14px; cursor: pointer; }
   .consentimento input { width: auto; margin-top: 4px; accent-color: var(--vermelho); flex: none; }
   #excluirConta { border-color: #7a0a06; color: var(--suave); }
+  .tabela-usuarios th { white-space: nowrap; font-size: .78rem; vertical-align: bottom; }
+  .tabela-usuarios td { vertical-align: middle; padding: 6px; }
+  .tabela-usuarios input[type=text], .tabela-usuarios input[type=tel], .tabela-usuarios input[type=password], .tabela-usuarios select { padding: 7px 8px; font-size: .88rem; }
+  .tabela-usuarios input[type=text] { width: 136px; }
+  .tabela-usuarios input[type=tel] { width: 128px; }
+  .tabela-usuarios input[type=password] { width: 100px; }
+  .tabela-usuarios select { width: 132px; }
+  .tabela-usuarios td:nth-child(2) { min-width: 190px; max-width: 230px; overflow-wrap: anywhere; font-size: .88rem; }
+  .tabela-usuarios th:nth-child(n+5):nth-child(-n+7) { white-space: normal; text-align: center; width: 76px; }
+  .tabela-usuarios input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--vermelho); }
+  .tabela-usuarios td.centro { text-align: center; }
+  .tabela-usuarios button { margin: 0; padding: 7px 10px; font-size: .85rem; white-space: nowrap; }
+  .tabela-usuarios tr.inativo td { opacity: .55; }
+  .tabela-usuarios tr.inativo td:last-child, .tabela-usuarios tr.inativo td.centro { opacity: 1; }
+  .linha-senha { display: flex; gap: 6px; }
+  .status-linha { font-size: .8rem; display: block; margin-top: 4px; min-height: 1em; }
+  .status-linha.ok { color: #4caf50; } .status-linha.erro { color: var(--vermelho2); min-height: 1em; margin: 4px 0 0; }
+  .selo { display: inline-block; font-size: .72rem; border: 1px solid var(--borda); border-radius: 10px; padding: 1px 7px; color: var(--suave); margin-left: 6px; }
   .salvo { font-size: .9rem; color: var(--suave); margin-left: 10px; }
   .link { background: none; color: var(--vermelho2); padding: 0; text-decoration: underline; margin-top: 12px; font-weight: 400; }
   .link:hover { background: none; color: #fff; }
@@ -176,6 +194,8 @@
       <div class="menu-secao">ADMINISTRAÇÃO</div>
       <button type="button" class="menu-item" data-pagina="alunos">
         <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.7 2.7 2.4 3 5.2"/></svg>Alunos</button>
+      <button type="button" class="menu-item" data-pagina="usuarios">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4 3.9-6 8-6s7.3 2 8 6"/><path d="M19 3l1.5 1.5L23 2" /></svg>Usuários</button>
     </div>
   </nav>
   <div class="menu-rodape">
@@ -336,6 +356,24 @@
     </div>
   </section>
 
+  <!-- Usuários (administrador) -->
+  <section id="pagUsuarios" class="pagina oculto">
+    <div class="titulo-pagina"><h1>Usuários</h1><p>Perfis de acesso, avisos, contas ativas e troca de senha</p></div>
+    <div class="card">
+      <div class="grade">
+        <div><label for="buscaUsuario">Buscar por nome, e-mail ou WhatsApp</label><input id="buscaUsuario" type="search"></div>
+        <div><label for="filtroUsuario">Mostrar</label>
+          <select id="filtroUsuario">
+            <option value="todos">Todos</option><option value="ativos">Só ativos</option><option value="inativos">Só desativados</option>
+            <option value="admins">Só administradores</option><option value="alunos">Só alunos</option>
+          </select></div>
+      </div>
+      <p class="aviso" id="resumoUsuarios"></p>
+      <div class="tabela-rolagem"><table id="tabelaUsuarios" class="tabela-usuarios"></table></div>
+      <p class="aviso">"Avisar e-mail" e "WhatsApp" guardam a preferência de cada usuário para os avisos que o site vai enviar no futuro. Usuário desativado não consegue usar o site até ser ativado de novo.</p>
+    </div>
+  </section>
+
   <!-- Administrador -->
   <section id="pagAlunos" class="pagina conteudo oculto">
     <div class="titulo-pagina"><h1>Alunos</h1><p>Cadastros, acessos e protocolos dos alunos</p></div>
@@ -479,10 +517,10 @@ function mostrar(tela) {
 }
 
 // ---------- navegação do menu lateral ----------
-const PAGINAS = { avaliacao: "pagAvaliacao", protocolo: "pagProtocolo", treino: "pagTreino", alunos: "pagAlunos", senha: "pagSenha" };
+const PAGINAS = { avaliacao: "pagAvaliacao", protocolo: "pagProtocolo", treino: "pagTreino", alunos: "pagAlunos", usuarios: "pagUsuarios", senha: "pagSenha" };
 let paginaAtual = "protocolo";
 function irPara(pagina, rolar = true) {
-  if (!PAGINAS[pagina] || (pagina === "alunos" && !ehAdmin)) pagina = "protocolo";
+  if (!PAGINAS[pagina] || (["alunos", "usuarios"].includes(pagina) && !ehAdmin)) pagina = "protocolo";
   paginaAtual = pagina;
   for (const [nome, id] of Object.entries(PAGINAS)) $(id).classList.toggle("oculto", nome !== pagina);
   document.querySelectorAll(".menu-item[data-pagina]").forEach(b => {
@@ -493,6 +531,7 @@ function irPara(pagina, rolar = true) {
   if (location.hash !== "#" + pagina) history.replaceState(null, "", "#" + pagina);
   fecharMenu();
   if (pagina === "alunos") abrirAdmin();
+  if (pagina === "usuarios") abrirUsuarios();
   if (pagina === "avaliacao") {
     if (avaliacaoAtual) preencherAvaliacao(avaliacaoAtual);
     $("cancelarAvaliacao").classList.toggle("oculto", !avaliacaoAtual);
@@ -556,7 +595,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") navigator.se
 async function entrarNoApp(user) {
   usuarioAtual = user;
   const [{ data: perfil }, { data: plano }, { data: admin }, { data: avaliacao }] = await Promise.all([
-    sb.from("perfis").select("nome, consentimento_em, consentimento_versao").eq("id", user.id).maybeSingle(),
+    sb.from("perfis").select("nome, consentimento_em, consentimento_versao, ativo").eq("id", user.id).maybeSingle(),
     sb.from("planos").select("objetivo, nivel").eq("user_id", user.id).maybeSingle(),
     sb.from("admins").select("user_id").eq("user_id", user.id).maybeSingle(),
     sb.from("avaliacoes").select("*").eq("user_id", user.id).maybeSingle()
@@ -568,6 +607,11 @@ async function entrarNoApp(user) {
   $("userInicial").textContent = (nomeAtual.trim()[0] || "?").toUpperCase();
   $("userTipo").textContent = ehAdmin ? "Administrador" : "Aluno";
   $("menuAdmin").classList.toggle("oculto", !ehAdmin);
+  if (perfil && perfil.ativo === false) {
+    await sair();
+    $("erroLogin").textContent = "Sua conta está desativada. Fale com o seu treinador para reativar.";
+    return;
+  }
   if (!perfil || !perfil.consentimento_em || perfil.consentimento_versao !== VERSAO_POLITICA) {
     $("consentimento2").checked = false; $("erroConsentimento").textContent = "";
     mostrar("telaConsentimento");
@@ -766,6 +810,92 @@ function desenharProtocolo(raiz, a, nome, doProprioAluno) {
   }
   raiz.append(c3);
 }
+
+// ---------- usuários (administrador) ----------
+let usuarios = [];
+async function abrirUsuarios() {
+  $("resumoUsuarios").textContent = "Carregando...";
+  const [{ data: perfis, error }, { data: admins }] = await Promise.all([
+    sb.from("perfis").select("*").order("nome"),
+    sb.from("admins").select("user_id")
+  ]);
+  if (error) { $("resumoUsuarios").textContent = "Erro ao carregar usuários: " + traduzir(error); return; }
+  const ids = new Set((admins || []).map(a => a.user_id));
+  usuarios = perfis.map(p => ({ ...p, admin: ids.has(p.id), ativo: p.ativo !== false, avisar_email: p.avisar_email !== false, avisar_whatsapp: !!p.avisar_whatsapp }));
+  desenharUsuarios();
+}
+
+function desenharUsuarios() {
+  const termo = $("buscaUsuario").value.trim().toLowerCase(), filtro = $("filtroUsuario").value;
+  const lista = usuarios.filter(u =>
+    (filtro === "todos" || (filtro === "ativos" && u.ativo) || (filtro === "inativos" && !u.ativo) || (filtro === "admins" && u.admin) || (filtro === "alunos" && !u.admin))
+    && (!termo || [u.nome, u.email, u.whatsapp].some(x => (x || "").toLowerCase().includes(termo))));
+  const nAtivos = usuarios.filter(u => u.ativo).length, nAdmins = usuarios.filter(u => u.admin).length;
+  $("resumoUsuarios").textContent = `${usuarios.length} usuário(s): ${nAtivos} ativo(s), ${usuarios.length - nAtivos} desativado(s), ${nAdmins} administrador(es).`;
+  const t = $("tabelaUsuarios");
+  t.innerHTML = "<tr><th>Nome</th><th>E-mail</th><th>WhatsApp (DDD+número)</th><th>Perfil</th><th>Avisar e-mail</th><th>WhatsApp (futuro)</th><th>Ativo</th><th>Nova senha</th><th></th></tr>";
+  for (const u of lista) {
+    const eu = usuarioAtual && u.id === usuarioAtual.id;
+    const tr = t.insertRow(); tr.classList.toggle("inativo", !u.ativo);
+    const campo = (tipo, valor, rotulo) => { const i = document.createElement("input"); i.type = tipo; i.value = valor || ""; i.setAttribute("aria-label", rotulo); return i; };
+    const caixa = (marcado, rotulo, travada) => { const i = document.createElement("input"); i.type = "checkbox"; i.checked = marcado; i.disabled = !!travada; i.setAttribute("aria-label", rotulo); return i; };
+
+    const nome = campo("text", u.nome, "Nome de " + u.nome); nome.maxLength = 80;
+    tr.insertCell().append(nome);
+    const cEmail = tr.insertCell(); cEmail.textContent = u.email;
+    if (eu) cEmail.append(el("span", "selo", "você"));
+    const whats = campo("tel", u.whatsapp, "WhatsApp de " + u.nome); whats.placeholder = "47999998888"; whats.inputMode = "numeric"; whats.maxLength = 20;
+    tr.insertCell().append(whats);
+    const perfil = document.createElement("select"); perfil.setAttribute("aria-label", "Perfil de " + u.nome);
+    perfil.append(new Option("Aluno", "aluno"), new Option("Administrador", "admin"));
+    perfil.value = u.admin ? "admin" : "aluno"; perfil.disabled = eu;
+    if (eu) perfil.title = "Você não pode tirar o seu próprio acesso de administrador.";
+    tr.insertCell().append(perfil);
+    const avEmail = caixa(u.avisar_email, "Avisar " + u.nome + " por e-mail");
+    const avWpp = caixa(u.avisar_whatsapp, "Avisar " + u.nome + " por WhatsApp");
+    const ativo = caixa(u.ativo, u.nome + " ativo", eu);
+    for (const c of [avEmail, avWpp, ativo]) { const td = tr.insertCell(); td.className = "centro"; td.append(c); }
+
+    const cSenha = tr.insertCell(), box = el("div", "linha-senha");
+    const senha = campo("password", "", "Nova senha para " + u.nome); senha.placeholder = "mín. 8 caracteres"; senha.autocomplete = "new-password";
+    const btSenha = el("button", "sec", "Definir"); btSenha.type = "button";
+    box.append(senha, btSenha); cSenha.append(box);
+    const stSenha = el("span", "status-linha"); cSenha.append(stSenha);
+
+    const cAcao = tr.insertCell(), btSalvar = el("button", "", "Salvar"); btSalvar.type = "button";
+    const st = el("span", "status-linha"); cAcao.append(btSalvar, st);
+
+    btSalvar.onclick = async () => {
+      st.className = "status-linha"; st.textContent = "";
+      const w = whats.value.replace(/\D/g, "");
+      if (nome.value.trim().length < 2) { st.className = "status-linha erro"; st.textContent = "Nome inválido."; return; }
+      if (w && !/^[0-9]{10,13}$/.test(w)) { st.className = "status-linha erro"; st.textContent = "WhatsApp: DDD + número."; return; }
+      btSalvar.disabled = true;
+      const { error } = await sb.rpc("admin_atualizar_usuario", { p_id: u.id, p_nome: nome.value.trim(), p_whatsapp: w,
+        p_admin: perfil.value === "admin", p_avisar_email: avEmail.checked, p_avisar_whatsapp: avWpp.checked, p_ativo: ativo.checked });
+      btSalvar.disabled = false;
+      if (error) { st.className = "status-linha erro"; st.textContent = traduzir(error); return; }
+      Object.assign(u, { nome: nome.value.trim(), whatsapp: w || null, admin: perfil.value === "admin", avisar_email: avEmail.checked, avisar_whatsapp: avWpp.checked, ativo: ativo.checked });
+      tr.classList.toggle("inativo", !u.ativo);
+      st.className = "status-linha ok"; st.textContent = "Salvo.";
+      if (eu) { nomeAtual = u.nome; $("userNome").textContent = u.nome; $("userInicial").textContent = u.nome[0].toUpperCase(); }
+      const nAt = usuarios.filter(x => x.ativo).length, nAd = usuarios.filter(x => x.admin).length;
+      $("resumoUsuarios").textContent = `${usuarios.length} usuário(s): ${nAt} ativo(s), ${usuarios.length - nAt} desativado(s), ${nAd} administrador(es).`;
+    };
+    btSenha.onclick = async () => {
+      stSenha.className = "status-linha"; stSenha.textContent = "";
+      if (senha.value.length < 8) { stSenha.className = "status-linha erro"; stSenha.textContent = "Mínimo 8 caracteres."; return; }
+      if (!confirm(`Definir uma nova senha para ${u.nome}? A senha atual dele deixará de funcionar. Envie a nova senha para ele por um canal seguro.`)) return;
+      btSenha.disabled = true;
+      const { error } = await sb.rpc("admin_definir_senha", { p_id: u.id, p_senha: senha.value });
+      btSenha.disabled = false;
+      if (error) { stSenha.className = "status-linha erro"; stSenha.textContent = traduzir(error); return; }
+      senha.value = ""; stSenha.className = "status-linha ok"; stSenha.textContent = "Senha alterada.";
+    };
+  }
+}
+$("buscaUsuario").oninput = desenharUsuarios;
+$("filtroUsuario").onchange = desenharUsuarios;
 
 // ---------- administrador ----------
 let alunos = [];

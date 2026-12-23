@@ -1,13 +1,14 @@
 // Testa as regras de acesso do schema.sql num PostgreSQL local (PGlite).
-// Como rodar: npm i @electric-sql/pglite@0.2 && node supabase/teste-schema.mjs
+// Como rodar: npm i @electric-sql/pglite@0.3 && node supabase/teste-schema.mjs
 import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import fs from "fs";
-const db = new PGlite();
+const db = new PGlite({ extensions: { pgcrypto } });
 let falhas = 0;
 const ok = (n, c) => { if (!c) falhas++; console.log((c ? "OK    " : "FALHA ") + n); };
 await db.exec(`
-create schema auth;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb);
+create schema auth; create schema extensions;
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb, encrypted_password text, updated_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
 create role anon; create role authenticated;
 grant usage on schema public, auth to anon, authenticated;
@@ -70,5 +71,32 @@ await como(bia, "select public.registrar_acesso()");
 ok("novo acesso depois de 30 min conta", (await db.query(`select acessos from perfis where id = $1`, [bia])).rows[0].acessos === 2);
 ok("aluno NÃO altera o próprio contador de acessos", await falha(bia, `update perfis set acessos = 999 where id = '${bia}'`));
 ok("visitante NÃO registra acesso", await (async () => { await db.exec("select set_config('app.uid','',false); set role anon"); try { await db.query("select public.registrar_acesso()"); return false; } catch { return true; } finally { await db.exec("reset role"); } })());
+// ---------- gestão de usuários pelo administrador ----------
+const upd = (alvo, o = {}) => `select public.admin_atualizar_usuario('${alvo}', '${o.nome ?? "Bia Lima"}', '${o.whats ?? "(47) 99687-4991"}', ${o.admin ?? false}, ${o.email ?? false}, ${o.wpp ?? true}, ${o.ativo ?? true})`;
+ok("aluno NÃO usa a função de administrador", await falha(bia, upd(bia)));
+await como(car, upd(bia));
+let pb = (await db.query(`select nome, whatsapp, avisar_email, avisar_whatsapp, ativo from perfis where id = $1`, [bia])).rows[0];
+ok("admin altera nome, WhatsApp e avisos", pb.nome === "Bia Lima" && pb.whatsapp === "47996874991" && pb.avisar_email === false && pb.avisar_whatsapp === true);
+ok("admin vê a lista de administradores", (await como(car, "select * from admins")).rows.length === 1);
+await como(car, upd(bia, { admin: true }));
+ok("admin promove usuário a administrador", (await db.query(`select 1 from admins where user_id = $1`, [bia])).rows.length === 1);
+await como(car, upd(bia, { admin: false }));
+ok("admin volta usuário para aluno", (await db.query(`select 1 from admins where user_id = $1`, [bia])).rows.length === 0);
+ok("admin NÃO tira o próprio acesso de administrador", await falha(car, upd(car, { nome: "Carlos", admin: false })));
+ok("admin NÃO desativa a própria conta", await falha(car, upd(car, { nome: "Carlos", admin: true, ativo: false })));
+ok("WhatsApp inválido é recusado", await falha(car, upd(bia, { whats: "123" })));
+await como(bia, "select public.registrar_consentimento('v1')");
+await como(car, upd(bia, { ativo: false }));
+ok("conta desativada NÃO salva avaliação", await falha(bia, `insert into avaliacoes (user_id, sexo, idade, peso, altura, atividade, experiencia, objetivo, refeicoes) values ('${bia}','F',30,60,165,'moderado','pouco','perder',5)`));
+ok("conta desativada NÃO salva plano", await falha(bia, `insert into planos (user_id, objetivo, nivel) values ('${bia}','massa','iniciante')`));
+await como(car, upd(bia, { ativo: true }));
+ok("conta reativada volta a salvar avaliação", (await como(bia, `insert into avaliacoes (user_id, sexo, idade, peso, altura, atividade, experiencia, objetivo, refeicoes) values ('${bia}','F',30,60,165,'moderado','pouco','perder',5)`)).affectedRows === 1);
+ok("aluno NÃO define senha de outro", await falha(bia, `select public.admin_definir_senha('${car}', 'senhanova123')`));
+ok("senha curta é recusada", await falha(car, `select public.admin_definir_senha('${bia}', 'curta')`));
+await como(car, `select public.admin_definir_senha('${bia}', 'senhanova123')`);
+const hash = (await db.query(`select encrypted_password from auth.users where id = $1`, [bia])).rows[0].encrypted_password;
+ok("nova senha gravada com bcrypt (não em texto puro)", /^\$2[aby]\$/.test(hash) && !hash.includes("senhanova123"));
+ok("a senha nova confere", (await db.query(`select extensions.crypt('senhanova123', $1) = $1 as ok`, [hash])).rows[0].ok === true);
+ok("aluno NÃO muda o próprio 'ativo' direto na tabela", await falha(bia, `update perfis set ativo = true where id = '${bia}'`));
 ok("visitante sem login não vê alunos", (await (async () => { await db.exec("select set_config('app.uid','',false); set role anon"); try { return (await db.query("select * from perfis")).rows.length; } finally { await db.exec("reset role"); } })()) === 0);
 console.log(falhas ? `${falhas} FALHA(S)` : "TODOS OK");

@@ -19,6 +19,11 @@ alter table public.perfis add column if not exists consentimento_versao text che
 alter table public.perfis add column if not exists ultimo_acesso timestamptz;
 alter table public.perfis add column if not exists acessos int not null default 0;
 
+-- Gestão de usuários pelo administrador (página Usuários)
+alter table public.perfis add column if not exists ativo boolean not null default true;
+alter table public.perfis add column if not exists avisar_email boolean not null default true;
+alter table public.perfis add column if not exists avisar_whatsapp boolean not null default false;
+
 -- 2. Último plano gerado por cada aluno
 create table if not exists public.planos (
   user_id       uuid primary key references auth.users (id) on delete cascade,
@@ -139,6 +144,73 @@ $$;
 revoke execute on function public.registrar_acesso() from public, anon;
 grant execute on function public.registrar_acesso() to authenticated;
 
+-- Conta ativa? (o administrador pode desativar; conta desativada não salva avaliação nem plano)
+create or replace function public.esta_ativo()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.perfis where id = auth.uid() and ativo);
+$$;
+
+-- Administrador altera os dados de um usuário (nome, WhatsApp, perfil, avisos e se está ativo)
+create or replace function public.admin_atualizar_usuario(
+  p_id uuid, p_nome text, p_whatsapp text, p_admin boolean,
+  p_avisar_email boolean, p_avisar_whatsapp boolean, p_ativo boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_whats text := nullif(regexp_replace(coalesce(p_whatsapp, ''), '\D', '', 'g'), '');
+begin
+  if not public.eh_admin() then raise exception 'apenas administradores'; end if;
+  if p_id = auth.uid() and (not p_admin or not p_ativo) then
+    raise exception 'você não pode remover o próprio acesso de administrador nem desativar a própria conta';
+  end if;
+  if char_length(trim(coalesce(p_nome, ''))) < 2 then raise exception 'nome inválido'; end if;
+  if v_whats is not null and v_whats !~ '^[0-9]{10,13}$' then raise exception 'WhatsApp inválido'; end if;
+
+  update public.perfis
+     set nome = trim(p_nome), whatsapp = v_whats,
+         avisar_email = p_avisar_email, avisar_whatsapp = p_avisar_whatsapp, ativo = p_ativo
+   where id = p_id;
+  if not found then raise exception 'usuário não encontrado'; end if;
+
+  if p_admin then
+    insert into public.admins (user_id) values (p_id) on conflict do nothing;
+  else
+    delete from public.admins where user_id = p_id;
+  end if;
+end;
+$$;
+
+-- Administrador define uma nova senha para um usuário (a senha é guardada criptografada, com bcrypt)
+create extension if not exists pgcrypto with schema extensions;
+create or replace function public.admin_definir_senha(p_id uuid, p_senha text)
+returns void
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if not public.eh_admin() then raise exception 'apenas administradores'; end if;
+  if char_length(coalesce(p_senha, '')) < 8 then raise exception 'a senha precisa ter no mínimo 8 caracteres'; end if;
+  update auth.users
+     set encrypted_password = extensions.crypt(p_senha, extensions.gen_salt('bf')), updated_at = now()
+   where id = p_id;
+  if not found then raise exception 'usuário não encontrado'; end if;
+end;
+$$;
+
+revoke execute on function public.admin_atualizar_usuario(uuid, text, text, boolean, boolean, boolean, boolean) from public, anon;
+revoke execute on function public.admin_definir_senha(uuid, text) from public, anon;
+grant execute on function public.admin_atualizar_usuario(uuid, text, text, boolean, boolean, boolean, boolean) to authenticated;
+grant execute on function public.admin_definir_senha(uuid, text) to authenticated;
+
 -- 4. Regras de acesso (Row Level Security): cada aluno só vê e altera os próprios dados.
 alter table public.perfis enable row level security;
 alter table public.planos enable row level security;
@@ -158,15 +230,15 @@ create policy "ver proprio plano ou admin" on public.planos
 
 drop policy if exists "criar proprio plano" on public.planos;
 create policy "criar proprio plano" on public.planos
-  for insert with check (user_id = auth.uid());
+  for insert with check (user_id = auth.uid() and public.esta_ativo());
 
 drop policy if exists "atualizar proprio plano" on public.planos;
 create policy "atualizar proprio plano" on public.planos
-  for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid() and public.esta_ativo());
 
 drop policy if exists "admin ve admins" on public.admins;
 create policy "admin ve admins" on public.admins
-  for select using (user_id = auth.uid());
+  for select using (user_id = auth.uid() or public.eh_admin());
 
 -- O aluno pode mudar nome e WhatsApp, mas não o e-mail nem a data de cadastro
 revoke update on public.perfis from authenticated, anon;
@@ -197,11 +269,11 @@ create policy "ver propria avaliacao ou admin" on public.avaliacoes
 
 drop policy if exists "criar propria avaliacao" on public.avaliacoes;
 create policy "criar propria avaliacao" on public.avaliacoes
-  for insert with check (user_id = auth.uid() and public.tem_consentimento());
+  for insert with check (user_id = auth.uid() and public.tem_consentimento() and public.esta_ativo());
 
 drop policy if exists "atualizar propria avaliacao" on public.avaliacoes;
 create policy "atualizar propria avaliacao" on public.avaliacoes
-  for update using (user_id = auth.uid()) with check (user_id = auth.uid() and public.tem_consentimento());
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid() and public.tem_consentimento() and public.esta_ativo());
 
 -- Atualiza o cache da API para as tabelas novas aparecerem na hora
 notify pgrst, 'reload schema';

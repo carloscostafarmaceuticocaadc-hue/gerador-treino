@@ -12,7 +12,7 @@ As contas da versão web ficam só no navegador (localStorage).
 
 - `supabase/schema.sql`: tabelas `perfis`, `planos` e `admins`, com regras de acesso (cada aluno só vê os próprios dados; o administrador vê todos).
 - `config.js`: URL do projeto e *anon public key* do Supabase. Nunca coloque a *service_role key* no site.
-- `supabase/teste-schema.mjs`: testa as regras de acesso num PostgreSQL local (`npm i @electric-sql/pglite@0.2 && node supabase/teste-schema.mjs`).
+- `supabase/teste-schema.mjs`: testa as regras de acesso num PostgreSQL local (`npm i @electric-sql/pglite@0.3 && node supabase/teste-schema.mjs`).
 
 ## Avaliação e protocolo
 
@@ -31,3 +31,8 @@ As contas da versão web ficam só no navegador (localStorage).
 
 - Menu lateral (Avaliação, Meu protocolo, Meu treino, Alunos para o administrador, Minha senha e Sair); no celular abre pelo botão ☰.
 - "Baixar app": o site pode ser instalado como aplicativo (`manifest.webmanifest`, `sw.js`, ícones `icone-*.png`).
+
+## Usuários (administrador)
+
+- Página "Usuários": nome, e-mail, WhatsApp, perfil (Aluno ou Administrador), avisar por e-mail, WhatsApp (futuro), ativo e nova senha.
+- Funções no banco: `admin_atualizar_usuario` e `admin_definir_senha` (só administradores). Conta desativada não entra no site nem salva dados.
