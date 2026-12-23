@@ -13,3 +13,9 @@ As contas da versão web ficam só no navegador (localStorage).
 - `supabase/schema.sql`: tabelas `perfis`, `planos` e `admins`, com regras de acesso (cada aluno só vê os próprios dados; o administrador vê todos).
 - `config.js`: URL do projeto e *anon public key* do Supabase. Nunca coloque a *service_role key* no site.
 - `supabase/teste-schema.mjs`: testa as regras de acesso num PostgreSQL local (`npm i @electric-sql/pglite@0.2 && node supabase/teste-schema.mjs`).
+
+## Avaliação e protocolo
+
+- `protocolo.js`: calcula IMC, gasto calórico (Mifflin-St Jeor), meta de calorias, macros, água e um cardápio de exemplo a partir da avaliação do aluno. Menores de 18 anos e condições de risco não recebem dieta.
+- Testes: `node --test teste-protocolo.js`.
+- Tabela `avaliacoes` no `supabase/schema.sql` (rode o arquivo de novo no SQL Editor para criá-la).

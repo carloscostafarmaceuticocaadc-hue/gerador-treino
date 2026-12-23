@@ -42,5 +42,11 @@ ok("aluno não altera perfil de outro", (await como(ana, `update perfis set nome
 ok("objetivo inválido é recusado", await falha(ana, `update planos set objetivo = 'xyz' where user_id = '${ana}'`));
 ok("aluno vê que não é admin", (await como(ana, "select * from admins")).rows.length === 0);
 ok("admin vê que é admin", (await como(car, "select * from admins")).rows.length === 1);
+ok("aluno salva a própria avaliação", (await como(ana, `insert into avaliacoes (user_id, sexo, idade, peso, altura, atividade, experiencia, objetivo, refeicoes, restricoes, condicoes) values ($1,'F',30,62.5,165,'moderado','pouco','perder',5,'{lactose}','{}') on conflict (user_id) do update set peso = excluded.peso`, [ana])).affectedRows === 1);
+ok("aluno NÃO salva avaliação em nome de outro", await falha(ana, `insert into avaliacoes (user_id, sexo, idade, peso, altura, atividade, experiencia, objetivo, refeicoes) values ('${bia}','F',30,60,165,'moderado','pouco','perder',5)`));
+ok("peso absurdo é recusado", await falha(bia, `insert into avaliacoes (user_id, sexo, idade, peso, altura, atividade, experiencia, objetivo, refeicoes) values ('${bia}','F',30,900,165,'moderado','pouco','perder',5)`));
+ok("restrição desconhecida é recusada", await falha(bia, `insert into avaliacoes (user_id, sexo, idade, peso, altura, atividade, experiencia, objetivo, refeicoes, restricoes) values ('${bia}','F',30,60,165,'moderado','pouco','perder',5,'{xyz}')`));
+ok("aluno não vê avaliação de outro", (await como(bia, "select * from avaliacoes")).rows.length === 0);
+ok("admin vê a avaliação da aluna", (await como(car, "select * from avaliacoes")).rows.length === 1);
 ok("visitante sem login não vê alunos", (await (async () => { await db.exec("select set_config('app.uid','',false); set role anon"); try { return (await db.query("select * from perfis")).rows.length; } finally { await db.exec("reset role"); } })()) === 0);
 console.log(falhas ? `${falhas} FALHA(S)` : "TODOS OK");

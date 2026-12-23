@@ -33,6 +33,26 @@
   .tabela-rolagem { overflow-x: auto; margin-top: 12px; }
   #barra { display: flex; align-items: center; gap: 8px; }
   #barra.oculto { display: none; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 14px; }
+  fieldset { border: 1px solid var(--borda); border-radius: 8px; margin: 14px 0 0; padding: 8px 12px 12px; }
+  legend { font-weight: 600; padding: 0 6px; }
+  .opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 14px; }
+  .opcoes label { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; margin: 6px 0 0; cursor: pointer; }
+  .opcoes input { width: auto; margin-top: 3px; accent-color: var(--vermelho); }
+  textarea { width: 100%; padding: 10px; border: 1px solid var(--borda); border-radius: 6px; font: inherit; background: #0f0f0f; color: var(--texto); resize: vertical; }
+  .numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+  .numero { background: #0f0f0f; border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; }
+  .numero b { display: block; font-size: 1.45rem; color: #fff; }
+  .numero b.destaque { color: var(--vermelho2); }
+  .numero span { font-size: .85rem; color: var(--suave); }
+  .alerta { border: 1px solid var(--vermelho); background: #2a0705; border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+  .refeicao { border-top: 1px solid var(--borda); padding: 10px 0 4px; }
+  .refeicao h3 { margin: 0; font-size: 1rem; display: flex; justify-content: space-between; gap: 10px; }
+  .refeicao h3 span { color: var(--suave); font-weight: 400; font-size: .9rem; }
+  .refeicao ul, .orientacoes { margin: 6px 0; padding-left: 20px; }
+  .card h3 { color: #fff; }
+  .acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+  .acoes button { margin-top: 12px; }
   .salvo { font-size: .9rem; color: var(--suave); margin-left: 10px; }
   .link { background: none; color: var(--vermelho2); padding: 0; text-decoration: underline; margin-top: 12px; font-weight: 400; }
   .link:hover { background: none; color: #fff; }
@@ -57,6 +77,9 @@
   .modal li { margin: 6px 0; }
   .fechar { position: absolute; top: 10px; right: 10px; margin: 0; width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 1.2rem; line-height: 1; }
   @media print {
+    #cardAvaliacao, #telaAdmin > .card:first-child { display: none !important; }
+    .numero, .alerta { background: #fff; border-color: #999; }
+    .numero b, .card h3 { color: #000 !important; }
     .modal { display: none !important; }
     body { background: #fff; color: #000; }
     .card { background: #fff; border: 1px solid #ccc; }
@@ -113,6 +136,32 @@
 
   <!-- App -->
   <section id="telaApp" class="oculto">
+    <div class="card sem-imprimir" id="cardAvaliacao">
+      <h2>Avaliação inicial</h2>
+      <p class="aviso">Responda as perguntas para receber seu protocolo de alimentação e treino. Leva 2 minutos.</p>
+      <form id="formAvaliacao" novalidate>
+        <div class="grade">
+          <div><label for="av-sexo">Sexo</label>
+            <select id="av-sexo" required><option value="">Selecione</option><option value="M">Masculino</option><option value="F">Feminino</option></select></div>
+          <div><label for="av-idade">Idade (anos)</label><input id="av-idade" type="number" inputmode="numeric" min="14" max="90" required></div>
+          <div><label for="av-peso">Peso (kg)</label><input id="av-peso" type="number" inputmode="decimal" step="0.1" min="35" max="250" placeholder="ex.: 78,5" required></div>
+          <div><label for="av-altura">Altura (cm)</label><input id="av-altura" type="number" inputmode="numeric" min="130" max="220" placeholder="ex.: 175" required></div>
+        </div>
+        <label for="av-objetivo">Qual é o seu objetivo?</label><select id="av-objetivo" required></select>
+        <label for="av-atividade">Como é o seu dia a dia, fora do treino?</label><select id="av-atividade" required></select>
+        <label for="av-experiencia">Há quanto tempo você treina musculação?</label><select id="av-experiencia" required></select>
+        <label for="av-refeicoes">Quantas refeições você consegue fazer por dia?</label>
+        <select id="av-refeicoes"><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option><option value="6">6</option></select>
+        <fieldset><legend>Restrições alimentares</legend><div id="av-restricoes" class="opcoes"></div></fieldset>
+        <fieldset><legend>Você tem alguma destas condições?</legend><div id="av-condicoes" class="opcoes"></div></fieldset>
+        <label for="av-obs">Algo mais que o treinador deva saber? (opcional)</label>
+        <textarea id="av-obs" maxlength="500" rows="2" placeholder="Remédios, cirurgias, alimentos que não gosta..."></textarea>
+        <div class="erro" id="erroAvaliacao" role="alert"></div>
+        <button type="submit" id="btnAvaliacao">Gerar meu protocolo</button>
+        <button type="button" class="sec oculto" id="cancelarAvaliacao">Cancelar</button>
+      </form>
+    </div>
+    <div id="protocolo"></div>
     <div class="card" id="form">
       <h2>Monte seu treino (segunda a sexta)</h2>
       <label for="objetivo">Objetivo</label>
@@ -141,6 +190,7 @@
       <div class="tabela-rolagem"><table id="tabelaAlunos"></table></div>
       <button class="sec" id="exportar" type="button">Baixar lista (CSV para Excel)</button>
     </div>
+    <div id="protocoloAluno"></div>
   </section>
 </main>
 
@@ -158,6 +208,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
+<script src="protocolo.js"></script>
 <script src="animacoes.js"></script>
 <script>
 "use strict";
@@ -244,15 +295,20 @@ function mostrar(tela) {
 
 async function entrarNoApp(user) {
   usuarioAtual = user;
-  const [{ data: perfil }, { data: plano }, { data: admin }] = await Promise.all([
+  const [{ data: perfil }, { data: plano }, { data: admin }, { data: avaliacao }] = await Promise.all([
     sb.from("perfis").select("nome").eq("id", user.id).maybeSingle(),
     sb.from("planos").select("objetivo, nivel").eq("user_id", user.id).maybeSingle(),
-    sb.from("admins").select("user_id").eq("user_id", user.id).maybeSingle()
+    sb.from("admins").select("user_id").eq("user_id", user.id).maybeSingle(),
+    sb.from("avaliacoes").select("*").eq("user_id", user.id).maybeSingle()
   ]);
+  avaliacaoAtual = avaliacao || null;
+  nomeAtual = (perfil && perfil.nome) || user.email;
   ehAdmin = !!admin;
   $("ola").textContent = `Olá, ${(perfil && perfil.nome) || user.email}`;
   $("btnAdmin").classList.toggle("oculto", !ehAdmin);
   mostrar("telaApp");
+  if (avaliacaoAtual) { preencherAvaliacao(avaliacaoAtual); mostrarProtocolo(); }
+  else abrirAvaliacao(false);
   if (plano) {
     $("objetivo").value = plano.objetivo; $("nivel").value = plano.nivel;
     desenhar(plano.objetivo, plano.nivel);
@@ -262,7 +318,8 @@ async function entrarNoApp(user) {
 async function sair() {
   await sb.auth.signOut();
   usuarioAtual = null; ehAdmin = false;
-  $("plano").replaceChildren(); $("senha").value = ""; $("senha2").value = "";
+  $("plano").replaceChildren(); $("protocolo").replaceChildren(); $("protocoloAluno").replaceChildren();
+  avaliacaoAtual = null; $("formAvaliacao").reset(); $("senha").value = ""; $("senha2").value = "";
   definirModo("login"); mostrar("telaLogin");
 }
 
@@ -278,6 +335,148 @@ async function gerarESalvar() {
   if (h2) h2.after(aviso);
 }
 
+// ---------- avaliação e protocolo ----------
+let avaliacaoAtual = null, nomeAtual = "";
+const P = window.Protocolo;
+
+function opcoes(select, mapa) {
+  select.replaceChildren(new Option("Selecione", ""), ...Object.entries(mapa).map(([v, o]) => new Option(o.nome || o, v)));
+}
+function caixas(div, mapa, nomeCampo) {
+  div.replaceChildren(...Object.entries(mapa).map(([v, texto]) => {
+    const l = document.createElement("label"), c = document.createElement("input");
+    c.type = "checkbox"; c.name = nomeCampo; c.value = v;
+    l.append(c, document.createTextNode(texto)); return l;
+  }));
+}
+opcoes($("av-objetivo"), P.OBJETIVO); opcoes($("av-atividade"), P.ATIVIDADE); opcoes($("av-experiencia"), P.EXPERIENCIA);
+caixas($("av-restricoes"), P.RESTRICOES, "restricoes"); caixas($("av-condicoes"), P.CONDICOES, "condicoes");
+
+const marcados = nome => [...document.querySelectorAll(`input[name="${nome}"]:checked`)].map(c => c.value);
+
+function lerAvaliacao() {
+  return {
+    sexo: $("av-sexo").value, idade: parseInt($("av-idade").value, 10),
+    peso: parseFloat(String($("av-peso").value).replace(",", ".")), altura: parseInt($("av-altura").value, 10),
+    objetivo: $("av-objetivo").value, atividade: $("av-atividade").value, experiencia: $("av-experiencia").value,
+    refeicoes: parseInt($("av-refeicoes").value, 10),
+    restricoes: marcados("restricoes"), condicoes: marcados("condicoes"),
+    observacoes: $("av-obs").value.trim() || null
+  };
+}
+function preencherAvaliacao(a) {
+  for (const c of ["sexo", "idade", "peso", "altura", "objetivo", "atividade", "experiencia", "refeicoes"]) $("av-" + c).value = a[c];
+  $("av-obs").value = a.observacoes || "";
+  document.querySelectorAll('input[name="restricoes"], input[name="condicoes"]').forEach(c => {
+    c.checked = (a[c.name] || []).includes(c.value);
+  });
+}
+function abrirAvaliacao(podeCancelar) {
+  $("cardAvaliacao").classList.remove("oculto");
+  $("cancelarAvaliacao").classList.toggle("oculto", !podeCancelar);
+  $("erroAvaliacao").textContent = "";
+  $("cardAvaliacao").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+$("formAvaliacao").onsubmit = async e => {
+  e.preventDefault();
+  const dados = lerAvaliacao(), erros = P.validar(dados);
+  if (erros.length) { $("erroAvaliacao").textContent = erros.join(" "); return; }
+  $("btnAvaliacao").disabled = true;
+  try {
+    const { error } = await sb.from("avaliacoes").upsert({ user_id: usuarioAtual.id, ...dados, atualizado_em: new Date().toISOString() });
+    if (error) throw error;
+    avaliacaoAtual = { ...dados, atualizado_em: new Date().toISOString() };
+    mostrarProtocolo();
+    const t = P.calcular(dados).treino;
+    $("objetivo").value = t.objetivo; $("nivel").value = t.nivel;
+    await gerarESalvar();
+    $("protocolo").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    $("erroAvaliacao").textContent = "Não foi possível salvar a avaliação: " + traduzir(err);
+  } finally { $("btnAvaliacao").disabled = false; }
+};
+$("cancelarAvaliacao").onclick = () => $("cardAvaliacao").classList.add("oculto");
+
+function mostrarProtocolo() {
+  $("cardAvaliacao").classList.add("oculto");
+  desenharProtocolo($("protocolo"), avaliacaoAtual, nomeAtual, true);
+}
+
+const num = (x, casas = 0) => Number(x).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+function el(tag, classe, texto) { const e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; }
+function numero(valor, rotulo, destaque) { const d = el("div", "numero"); d.append(el("b", destaque ? "destaque" : "", valor), el("span", "", rotulo)); return d; }
+
+function desenharProtocolo(raiz, a, nome, doProprioAluno) {
+  raiz.replaceChildren();
+  if (!a) return;
+  let r;
+  try { r = P.calcular(a); } catch (err) { raiz.append(el("p", "erro", err.message)); return; }
+  const obj = P.OBJETIVO[a.objetivo];
+
+  // resumo
+  const c1 = el("div", "card");
+  c1.append(el("h2", "", `Protocolo de ${nome}`),
+    el("p", "aviso", `${obj.nome} | ${a.sexo === "M" ? "Masculino" : "Feminino"}, ${a.idade} anos, ${num(a.peso, 1)} kg, ${a.altura} cm | avaliação de ${data(a.atualizado_em)}`));
+  const n1 = el("div", "numeros");
+  n1.append(numero(num(r.imc, 1), `IMC (${r.classeImc})`), numero(`${num(r.tmb)} kcal`, "gasto em repouso"), numero(`${num(r.gasto)} kcal`, "gasto total estimado por dia"));
+  if (r.dietaLiberada) n1.append(numero(`${num(r.kcal)} kcal`, "sua meta por dia", true));
+  c1.append(n1);
+  for (const t of r.alertas) c1.append(el("div", "alerta", t));
+  if (a.observacoes && !doProprioAluno) c1.append(el("p", "", "Observações do aluno: " + a.observacoes));
+  const acoes = el("div", "acoes sem-imprimir");
+  if (doProprioAluno) {
+    const refazer = el("button", "sec", "Refazer avaliação"); refazer.type = "button"; refazer.onclick = () => abrirAvaliacao(true);
+    acoes.append(refazer);
+  }
+  const imp = el("button", "sec", "Imprimir / salvar em PDF"); imp.type = "button"; imp.onclick = () => window.print();
+  acoes.append(imp);
+  c1.append(acoes);
+  raiz.append(c1);
+
+  // dieta
+  if (r.dietaLiberada) {
+    const c2 = el("div", "card");
+    c2.append(el("h2", "", "Alimentação"));
+    const n2 = el("div", "numeros");
+    const pesoRef = r.imc > 30 ? "do peso de referência" : "por kg";
+    n2.append(numero(`${r.proteina} g`, `proteína (${num(r.proteina / (r.imc > 30 ? 25 * (a.altura / 100) ** 2 : a.peso), 1)} g ${pesoRef})`),
+      numero(`${r.carbo} g`, "carboidrato"), numero(`${r.gordura} g`, "gordura"), numero(`${num(r.agua, 1)} L`, "água por dia"));
+    c2.append(n2);
+    c2.append(el("p", "", `Ritmo esperado: ${r.ritmo}.` + (r.noPiso ? " A meta foi limitada a um mínimo seguro; o resultado vem mais do treino e do cardio." : "")));
+    c2.append(el("h3", "", "Cardápio de exemplo"));
+    c2.append(el("p", "aviso", "Troque os alimentos por outros do mesmo grupo mantendo as quantidades parecidas. Pese os alimentos prontos nas primeiras semanas. Se não chegar à meta de proteína, aumente a carne, o frango, o peixe, os ovos ou o tofu e diminua um pouco o arroz ou o pão."));
+    for (const ref of r.refeicoes) {
+      const d = el("div", "refeicao"), h = el("h3", "", ref.nome);
+      h.append(el("span", "", `~${num(ref.kcal)} kcal`));
+      const ul = el("ul"); ref.itens.forEach(i => ul.append(el("li", "", i)));
+      d.append(h, ul); c2.append(d);
+    }
+    raiz.append(c2);
+  }
+
+  // treino e orientações
+  const c3 = el("div", "card");
+  c3.append(el("h2", "", "Treino e acompanhamento"));
+  c3.append(el("p", "", `Treino indicado: ${NOME_OBJ[r.treino.objetivo]}, nível ${NOME_NIVEL[r.treino.nivel]}, de segunda a sexta.`));
+  const ul = el("ul", "orientacoes");
+  [ "Durma de 7 a 9 horas por noite: a recuperação muscular acontece no descanso.",
+    "Pese-se uma vez por semana, no mesmo dia, em jejum e depois de ir ao banheiro.",
+    a.objetivo === "perder"
+      ? "Se o peso não cair em 2 semanas seguidas, reduza cerca de 150 kcal por dia (por exemplo, metade do carboidrato do jantar)."
+      : "Se o peso não subir em 2 semanas seguidas, acrescente cerca de 150 kcal por dia (por exemplo, uma banana com aveia).",
+    "Refaça a avaliação a cada 4 semanas para atualizar o protocolo com o peso novo.",
+    "Este protocolo é uma estimativa educativa. Para uma dieta individualizada, procure um nutricionista."
+  ].forEach(t => ul.append(el("li", "", t)));
+  c3.append(ul);
+  if (doProprioAluno) {
+    const bt = el("button", "", "Ver meu treino da semana"); bt.type = "button";
+    bt.onclick = async () => { $("objetivo").value = r.treino.objetivo; $("nivel").value = r.treino.nivel; await gerarESalvar(); $("plano").scrollIntoView({ behavior: "smooth" }); };
+    c3.append(bt);
+  }
+  raiz.append(c3);
+}
+
 // ---------- administrador ----------
 let alunos = [];
 const NOME_OBJ = { massa: "Ganhar massa", definicao: "Definir" };
@@ -287,13 +486,16 @@ const data = iso => iso ? new Date(iso).toLocaleDateString("pt-BR") : "";
 async function abrirAdmin() {
   mostrar("telaAdmin");
   $("resumoAlunos").textContent = "Carregando...";
-  const [{ data: perfis, error }, { data: planos }] = await Promise.all([
+  $("protocoloAluno").replaceChildren();
+  const [{ data: perfis, error }, { data: planos }, { data: avaliacoes }] = await Promise.all([
     sb.from("perfis").select("id, nome, email, whatsapp, criado_em").order("criado_em", { ascending: false }),
-    sb.from("planos").select("user_id, objetivo, nivel, atualizado_em")
+    sb.from("planos").select("user_id, objetivo, nivel, atualizado_em"),
+    sb.from("avaliacoes").select("*")
   ]);
   if (error) { $("resumoAlunos").textContent = "Erro ao carregar alunos: " + traduzir(error); return; }
   const porId = Object.fromEntries((planos || []).map(p => [p.user_id, p]));
-  alunos = perfis.map(p => ({ ...p, plano: porId[p.id] }));
+  const avPorId = Object.fromEntries((avaliacoes || []).map(p => [p.user_id, p]));
+  alunos = perfis.map(p => ({ ...p, plano: porId[p.id], avaliacao: avPorId[p.id] }));
   desenharAlunos();
 }
 
@@ -302,7 +504,7 @@ function desenharAlunos() {
   const lista = alunos.filter(a => !termo || [a.nome, a.email, a.whatsapp].some(x => (x || "").toLowerCase().includes(termo)));
   $("resumoAlunos").textContent = `${alunos.length} aluno(s) cadastrado(s)` + (termo ? `, ${lista.length} encontrado(s)` : "") + ".";
   const t = $("tabelaAlunos");
-  t.innerHTML = "<tr><th>Nome</th><th>E-mail</th><th>WhatsApp</th><th>Cadastro</th><th>Plano atual</th></tr>";
+  t.innerHTML = "<tr><th>Nome</th><th>E-mail</th><th>WhatsApp</th><th>Cadastro</th><th>Peso / altura</th><th>IMC</th><th>Objetivo</th><th>Plano atual</th><th></th></tr>";
   for (const a of lista) {
     const tr = t.insertRow();
     tr.insertCell().textContent = a.nome;
@@ -315,7 +517,17 @@ function desenharAlunos() {
       w.appendChild(link);
     }
     tr.insertCell().textContent = data(a.criado_em);
+    const av = a.avaliacao, imc = av ? av.peso / (av.altura / 100) ** 2 : null;
+    tr.insertCell().textContent = av ? `${num(av.peso, 1)} kg / ${av.altura} cm` : "Sem avaliação";
+    tr.insertCell().textContent = av ? num(imc, 1) : "";
+    tr.insertCell().textContent = av ? P.OBJETIVO[av.objetivo].nome : "";
     tr.insertCell().textContent = a.plano ? `${NOME_OBJ[a.plano.objetivo]}, ${NOME_NIVEL[a.plano.nivel]} (${data(a.plano.atualizado_em)})` : "Ainda não gerou";
+    const acao = tr.insertCell();
+    if (av) {
+      const bt = el("button", "sec", "Ver protocolo"); bt.type = "button"; bt.style.margin = "0";
+      bt.onclick = () => { desenharProtocolo($("protocoloAluno"), av, a.nome, false); $("protocoloAluno").scrollIntoView({ behavior: "smooth" }); };
+      acao.append(bt);
+    }
   }
 }
 
@@ -325,9 +537,16 @@ function exportarCSV() {
     if (/^[=+\-@]/.test(v)) v = "'" + v;           // evita fórmulas ao abrir no Excel
     return '"' + v.replace(/"/g, '""') + '"';
   };
-  const linhas = [["Nome", "E-mail", "WhatsApp", "Cadastro", "Objetivo", "Nível", "Plano atualizado em"]]
-    .concat(alunos.map(a => [a.nome, a.email, a.whatsapp, data(a.criado_em),
-      a.plano ? NOME_OBJ[a.plano.objetivo] : "", a.plano ? NOME_NIVEL[a.plano.nivel] : "", a.plano ? data(a.plano.atualizado_em) : ""]));
+  const linhas = [["Nome", "E-mail", "WhatsApp", "Cadastro", "Sexo", "Idade", "Peso (kg)", "Altura (cm)", "IMC", "Objetivo", "Meta (kcal)", "Condições", "Observações", "Avaliação em", "Treino", "Nível", "Plano atualizado em"]]
+    .concat(alunos.map(a => {
+      const av = a.avaliacao; let r = null;
+      try { r = av ? P.calcular(av) : null; } catch { r = null; }
+      return [a.nome, a.email, a.whatsapp, data(a.criado_em),
+        av ? av.sexo : "", av ? av.idade : "", av ? num(av.peso, 1) : "", av ? av.altura : "", r ? num(r.imc, 1) : "",
+        av ? P.OBJETIVO[av.objetivo].nome : "", r && r.dietaLiberada ? r.kcal : "",
+        av ? (av.condicoes || []).map(c => P.CONDICOES[c]).join(", ") : "", av ? av.observacoes : "", av ? data(av.atualizado_em) : "",
+        a.plano ? NOME_OBJ[a.plano.objetivo] : "", a.plano ? NOME_NIVEL[a.plano.nivel] : "", a.plano ? data(a.plano.atualizado_em) : ""];
+    }));
   const csv = "\ufeff" + linhas.map(l => l.map(esc).join(";")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const link = Object.assign(document.createElement("a"), { href: url, download: "alunos-treino-carlos-costa.csv" });
