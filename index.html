@@ -271,7 +271,11 @@ const MENSAGENS = {
   "Password should be at least 6 characters.": "A senha precisa ter no mínimo 8 caracteres.",
   "Email rate limit exceeded": "Muitas tentativas. Aguarde alguns minutos e tente de novo."
 };
-const traduzir = err => MENSAGENS[err && err.message] || (err && err.message) || "Erro inesperado. Tente de novo.";
+const traduzir = err => {
+  const m = err && err.message;
+  if (m && /Could not find the table|schema cache|does not exist/.test(m)) return "a base de dados ainda não foi atualizada pelo treinador. Avise o Carlos e tente de novo mais tarde.";
+  return MENSAGENS[m] || m || "Erro inesperado. Tente de novo.";
+};
 
 // ---------- interface ----------
 function definirModo(modo) {

@@ -124,6 +124,9 @@ drop policy if exists "atualizar propria avaliacao" on public.avaliacoes;
 create policy "atualizar propria avaliacao" on public.avaliacoes
   for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+-- Atualiza o cache da API para as tabelas novas aparecerem na hora
+notify pgrst, 'reload schema';
+
 -- 5. Tornar você administrador: cadastre-se no site primeiro, depois rode a linha abaixo
 --    trocando o e-mail pelo seu (tire os dois traços do começo):
 -- insert into public.admins (user_id) select id from auth.users where email = 'seu-email@exemplo.com' on conflict do nothing;
