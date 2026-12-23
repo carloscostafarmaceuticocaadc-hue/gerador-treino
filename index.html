@@ -208,8 +208,24 @@
     <div class="card">
       <h2>Alunos cadastrados</h2>
       <p class="aviso" id="resumoAlunos"></p>
-      <label for="buscaAluno">Buscar por nome, e-mail ou WhatsApp</label>
-      <input id="buscaAluno" type="search">
+      <div class="numeros" id="resumoAcessos"></div>
+      <div class="grade">
+        <div><label for="buscaAluno">Buscar por nome, e-mail ou WhatsApp</label><input id="buscaAluno" type="search"></div>
+        <div><label for="filtroAcesso">Mostrar</label>
+          <select id="filtroAcesso">
+            <option value="todos">Todos os alunos</option>
+            <option value="hoje">Acessaram hoje</option>
+            <option value="7">Acessaram nos últimos 7 dias</option>
+            <option value="inativos">Sem acesso há mais de 14 dias</option>
+            <option value="nunca">Nunca acessaram depois do cadastro</option>
+          </select></div>
+        <div><label for="ordemAlunos">Ordenar por</label>
+          <select id="ordemAlunos">
+            <option value="acesso">Último acesso (mais recente primeiro)</option>
+            <option value="cadastro">Data de cadastro</option>
+            <option value="nome">Nome</option>
+          </select></div>
+      </div>
       <div class="tabela-rolagem"><table id="tabelaAlunos"></table></div>
       <button class="sec" id="exportar" type="button">Baixar lista (CSV para Excel)</button>
     </div>
@@ -345,6 +361,7 @@ async function entrarNoApp(user) {
     return;
   }
   mostrar("telaApp");
+  sb.rpc("registrar_acesso").then(() => {}, () => {});
   if (avaliacaoAtual) { preencherAvaliacao(avaliacaoAtual); mostrarProtocolo(); }
   else abrirAvaliacao(false);
   if (plano) {
@@ -548,7 +565,7 @@ async function abrirAdmin() {
   $("resumoAlunos").textContent = "Carregando...";
   $("protocoloAluno").replaceChildren();
   const [{ data: perfis, error }, { data: planos }, { data: avaliacoes }] = await Promise.all([
-    sb.from("perfis").select("id, nome, email, whatsapp, criado_em").order("criado_em", { ascending: false }),
+    sb.from("perfis").select("*").order("criado_em", { ascending: false }),
     sb.from("planos").select("user_id, objetivo, nivel, atualizado_em"),
     sb.from("avaliacoes").select("*")
   ]);
@@ -559,15 +576,41 @@ async function abrirAdmin() {
   desenharAlunos();
 }
 
+const DIA = 86400000;
+const desde = iso => iso ? (Date.now() - new Date(iso).getTime()) : Infinity;
+const ehHoje = iso => iso && new Date(iso).toDateString() === new Date().toDateString();
+function quandoAcessou(iso) {
+  if (!iso) return "Nunca";
+  const d = new Date(iso), hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (ehHoje(iso)) return `Hoje, ${hora}`;
+  const ontem = new Date(Date.now() - DIA).toDateString() === d.toDateString();
+  if (ontem) return `Ontem, ${hora}`;
+  const dias = Math.floor(desde(iso) / DIA);
+  return dias < 30 ? `Há ${dias} dias (${data(iso)})` : data(iso);
+}
+
 function desenharAlunos() {
-  const termo = $("buscaAluno").value.trim().toLowerCase();
-  const lista = alunos.filter(a => !termo || [a.nome, a.email, a.whatsapp].some(x => (x || "").toLowerCase().includes(termo)));
-  $("resumoAlunos").textContent = `${alunos.length} aluno(s) cadastrado(s)` + (termo ? `, ${lista.length} encontrado(s)` : "") + ".";
+  const termo = $("buscaAluno").value.trim().toLowerCase(), filtro = $("filtroAcesso").value, ordem = $("ordemAlunos").value;
+  const passa = a => filtro === "todos" || (filtro === "hoje" && ehHoje(a.ultimo_acesso)) || (filtro === "7" && desde(a.ultimo_acesso) <= 7 * DIA)
+    || (filtro === "inativos" && a.ultimo_acesso && desde(a.ultimo_acesso) > 14 * DIA) || (filtro === "nunca" && !a.ultimo_acesso);
+  const lista = alunos.filter(a => passa(a) && (!termo || [a.nome, a.email, a.whatsapp].some(x => (x || "").toLowerCase().includes(termo))));
+  lista.sort((x, y) => ordem === "nome" ? x.nome.localeCompare(y.nome, "pt-BR")
+    : ordem === "cadastro" ? new Date(y.criado_em) - new Date(x.criado_em)
+    : (new Date(y.ultimo_acesso || 0) - new Date(x.ultimo_acesso || 0)));
+  const filtrando = termo || filtro !== "todos";
+  $("resumoAlunos").textContent = `${alunos.length} aluno(s) cadastrado(s)` + (filtrando ? `, ${lista.length} na lista abaixo` : "") + ".";
+  $("resumoAcessos").replaceChildren(
+    numero(String(alunos.filter(a => ehHoje(a.ultimo_acesso)).length), "acessaram hoje", true),
+    numero(String(alunos.filter(a => desde(a.ultimo_acesso) <= 7 * DIA).length), "nos últimos 7 dias"),
+    numero(String(alunos.filter(a => desde(a.ultimo_acesso) <= 30 * DIA).length), "nos últimos 30 dias"),
+    numero(String(alunos.filter(a => !a.ultimo_acesso || desde(a.ultimo_acesso) > 14 * DIA).length), "sem acesso há 14+ dias"));
   const t = $("tabelaAlunos");
-  t.innerHTML = "<tr><th>Nome</th><th>E-mail</th><th>WhatsApp</th><th>Cadastro</th><th>Peso / altura</th><th>IMC</th><th>Objetivo</th><th>Plano atual</th><th></th></tr>";
+  t.innerHTML = "<tr><th>Nome</th><th>Último acesso</th><th>Acessos</th><th>E-mail</th><th>WhatsApp</th><th>Cadastro</th><th>Peso / altura</th><th>IMC</th><th>Objetivo</th><th>Plano atual</th><th></th></tr>";
   for (const a of lista) {
     const tr = t.insertRow();
     tr.insertCell().textContent = a.nome;
+    tr.insertCell().textContent = quandoAcessou(a.ultimo_acesso);
+    tr.insertCell().textContent = a.acessos || 0;
     tr.insertCell().textContent = a.email;
     const w = tr.insertCell();
     if (a.whatsapp) {
@@ -597,11 +640,11 @@ function exportarCSV() {
     if (/^[=+\-@]/.test(v)) v = "'" + v;           // evita fórmulas ao abrir no Excel
     return '"' + v.replace(/"/g, '""') + '"';
   };
-  const linhas = [["Nome", "E-mail", "WhatsApp", "Cadastro", "Sexo", "Idade", "Peso (kg)", "Altura (cm)", "IMC", "Objetivo", "Meta (kcal)", "Condições", "Observações", "Avaliação em", "Treino", "Nível", "Plano atualizado em"]]
+  const linhas = [["Nome", "Último acesso", "Acessos", "E-mail", "WhatsApp", "Cadastro", "Sexo", "Idade", "Peso (kg)", "Altura (cm)", "IMC", "Objetivo", "Meta (kcal)", "Condições", "Observações", "Avaliação em", "Treino", "Nível", "Plano atualizado em"]]
     .concat(alunos.map(a => {
       const av = a.avaliacao; let r = null;
       try { r = av ? P.calcular(av) : null; } catch { r = null; }
-      return [a.nome, a.email, a.whatsapp, data(a.criado_em),
+      return [a.nome, a.ultimo_acesso ? new Date(a.ultimo_acesso).toLocaleString("pt-BR") : "Nunca", a.acessos || 0, a.email, a.whatsapp, data(a.criado_em),
         av ? av.sexo : "", av ? av.idade : "", av ? num(av.peso, 1) : "", av ? av.altura : "", r ? num(r.imc, 1) : "",
         av ? P.OBJETIVO[av.objetivo].nome : "", r && r.dietaLiberada ? r.kcal : "",
         av ? (av.condicoes || []).map(c => P.CONDICOES[c]).join(", ") : "", av ? av.observacoes : "", av ? data(av.atualizado_em) : "",
@@ -665,6 +708,8 @@ $("esqueci").onclick = () => definirModo("recuperar");
 $("sair").onclick = sair;
 $("btnAdmin").onclick = () => $("telaAdmin").classList.contains("oculto") ? abrirAdmin() : mostrar("telaApp");
 $("buscaAluno").oninput = desenharAlunos;
+$("filtroAcesso").onchange = desenharAlunos;
+$("ordemAlunos").onchange = desenharAlunos;
 $("exportar").onclick = exportarCSV;
 let focoAnterior = null;
 function abrirAnimacao(i) {

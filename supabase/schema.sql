@@ -15,6 +15,10 @@ create table if not exists public.perfis (
 alter table public.perfis add column if not exists consentimento_em timestamptz;
 alter table public.perfis add column if not exists consentimento_versao text check (char_length(consentimento_versao) <= 20);
 
+-- Acessos ao site (o treinador vê quem está usando)
+alter table public.perfis add column if not exists ultimo_acesso timestamptz;
+alter table public.perfis add column if not exists acessos int not null default 0;
+
 -- 2. Último plano gerado por cada aluno
 create table if not exists public.planos (
   user_id       uuid primary key references auth.users (id) on delete cascade,
@@ -119,6 +123,21 @@ revoke execute on function public.registrar_consentimento(text) from public, ano
 revoke execute on function public.excluir_minha_conta() from public, anon;
 grant execute on function public.registrar_consentimento(text) to authenticated;
 grant execute on function public.excluir_minha_conta() to authenticated;
+
+-- Registra que o aluno abriu o site. Recarregar a página em menos de 30 minutos não conta como novo acesso.
+create or replace function public.registrar_acesso()
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.perfis
+     set acessos = acessos + case when ultimo_acesso is null or ultimo_acesso < now() - interval '30 minutes' then 1 else 0 end,
+         ultimo_acesso = now()
+   where id = auth.uid();
+$$;
+revoke execute on function public.registrar_acesso() from public, anon;
+grant execute on function public.registrar_acesso() to authenticated;
 
 -- 4. Regras de acesso (Row Level Security): cada aluno só vê e altera os próprios dados.
 alter table public.perfis enable row level security;
