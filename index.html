@@ -287,18 +287,24 @@ const CFG = window.SUPABASE_CONFIG || {};
 const sb = (CFG.url && CFG.anonKey && window.supabase) ? window.supabase.createClient(CFG.url, CFG.anonKey) : null;
 let usuarioAtual = null, ehAdmin = false, modoCadastro = false, modoRecuperar = false;
 
-const MENSAGENS = {
-  "Invalid login credentials": "E-mail ou senha incorretos.",
-  "Email not confirmed": "Confirme seu e-mail antes de entrar (veja a caixa de entrada e o spam).",
-  "User already registered": "Já existe uma conta com esse e-mail.",
-  "Password should be at least 6 characters.": "A senha precisa ter no mínimo 8 caracteres.",
-  "Email rate limit exceeded": "Muitas tentativas. Aguarde alguns minutos e tente de novo."
-};
+// mensagens do Supabase em português (comparação sem diferenciar maiúsculas)
+const MENSAGENS = [
+  [/invalid login credentials/i, "E-mail ou senha incorretos."],
+  [/email not confirmed/i, "Confirme seu e-mail antes de entrar (veja a caixa de entrada e o spam)."],
+  [/already registered|already been registered/i, "Já existe uma conta com esse e-mail."],
+  [/password should be at least/i, "A senha precisa ter no mínimo 8 caracteres."],
+  [/email rate limit|over_email_send_rate_limit/i, "O site atingiu o limite de e-mails enviados por hora. Tente de novo em cerca de 1 hora ou avise o treinador."],
+  [/rate limit|too many requests/i, "Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo."],
+  [/failed to fetch|network/i, "Sem conexão com o servidor. Verifique a internet e tente de novo."],
+  [/row-level security/i, "Você não tem permissão para essa ação. Saia e entre de novo."]
+];
 const traduzir = err => {
-  const m = err && err.message;
-  if (m && /Could not find the table|schema cache|does not exist/.test(m)) return `a base de dados ainda não foi atualizada pelo treinador. Avise o Carlos e tente de novo mais tarde. (Detalhe técnico: ${m})`;
-  return MENSAGENS[m] || m || "Erro inesperado. Tente de novo.";
+  const m = (err && err.message) || "";
+  if (/Could not find the table|schema cache|does not exist/.test(m)) return `a base de dados ainda não foi atualizada pelo treinador. Avise o Carlos e tente de novo mais tarde. (Detalhe técnico: ${m})`;
+  const achou = MENSAGENS.find(([re]) => re.test(m) || re.test((err && err.code) || ""));
+  return achou ? achou[1] : (m || "Erro inesperado. Tente de novo.");
 };
+
 
 // ---------- interface ----------
 function definirModo(modo) {
