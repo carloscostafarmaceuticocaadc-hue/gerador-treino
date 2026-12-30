@@ -40,3 +40,5 @@ As contas da versão web ficam só no navegador (localStorage).
 ## Explorar por músculo
 
 - `musculos.js`: 14 grupos musculares, exercícios de cada um e o desenho do corpo (frente e costas) clicável. Testes: `node --test teste-musculos.js`.
+- Vídeos próprios: coloque MP4 em `videos/` e ligue ao exercício em `videos/videos.json` (veja `videos/LEIA-ME.md`).
+- O músculo trabalhado acende em vermelho na animação e aparece num mini corpo nos cartões.

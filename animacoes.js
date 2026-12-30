@@ -466,6 +466,67 @@
     ctx.fillStyle = g; ctx.fillRect(x - 2.5, y1, 5, y2 - y1);
   }
 
+  // ---------------------------------------------------------------- músculo trabalhado (destaque)
+  const ALVO = {
+    "Supino reto": ["peito"], "Supino inclinado com halteres": ["peito", "ombros"], "Crucifixo": ["peito"], "Crossover na polia": ["peito"],
+    "Puxada na frente": ["costas"], "Remada curvada": ["costas"], "Remada baixa": ["costas"], "Pulldown com corda": ["costas"],
+    "Desenvolvimento com halteres": ["ombros"], "Elevação lateral": ["ombros"], "Elevação frontal": ["ombros"], "Face pull": ["ombros", "trapezio"],
+    "Rosca direta": ["biceps"], "Rosca alternada": ["biceps"], "Rosca martelo": ["biceps", "antebraco"],
+    "Tríceps pulley": ["triceps"], "Tríceps testa": ["triceps"], "Tríceps corda": ["triceps"],
+    "Agachamento livre": ["quadriceps", "gluteos"], "Leg press": ["quadriceps", "gluteos"], "Cadeira extensora": ["quadriceps"], "Afundo": ["quadriceps", "gluteos"],
+    "Stiff": ["posterior", "gluteos", "lombar"], "Mesa flexora": ["posterior"], "Cadeira flexora": ["posterior"], "Elevação pélvica": ["gluteos"],
+    "Panturrilha em pé": ["panturrilha"], "Panturrilha sentado": ["panturrilha"],
+    "Prancha abdominal": ["abdomen"], "Abdominal infra": ["abdomen"], "Abdominal na polia": ["abdomen"]
+  };
+  const NOME_MUSCULO = { peito: "Peito", ombros: "Ombros", costas: "Costas", abdomen: "Abdômen", triceps: "Tríceps", biceps: "Bíceps", quadriceps: "Quadríceps",
+    gluteos: "Glúteos", posterior: "Posterior de coxa", panturrilha: "Panturrilha", antebraco: "Antebraço", trapezio: "Trapézio", lombar: "Lombar" };
+  const BRILHO = "rgba(255,58,44,0.66)";
+
+  function brilho(ctx, fn) {
+    ctx.save(); ctx.fillStyle = BRILHO; ctx.shadowColor = "#ff2a1f"; ctx.shadowBlur = 9;
+    fn(); ctx.restore();
+  }
+  function capsula(ctx, a, b, larg) { linha(ctx, [a, b], BRILHO, larg); }
+  function elipse(ctx, c, rx, ry, rot) { ctx.beginPath(); ctx.ellipse(c[0], c[1], rx, ry, rot || 0, 0, Math.PI * 2); ctx.fill(); }
+
+  function destacarLado(ctx, ex, q, frente) {
+    const rot = Math.atan2(q.S[1] - q.H[1], q.S[0] - q.H[0]);
+    const mv = (c, d, k) => [c[0] + d[0] * k, c[1] + d[1] * k];
+    brilho(ctx, () => {
+      for (const m of ex.alvo || []) {
+        if (m === "peito") elipse(ctx, mv(lerp(q.H, q.S, 0.74), frente, 4), 9, 6, rot);
+        else if (m === "costas") elipse(ctx, mv(lerp(q.H, q.S, 0.6), frente, -7), 13, 5, rot);
+        else if (m === "ombros") elipse(ctx, q.S, 8.5, 8.5, 0);
+        else if (m === "biceps" || m === "triceps") { capsula(ctx, lerp(q.S, q.E, 0.15), lerp(q.S, q.E, 0.9), 11); capsula(ctx, lerp(q.S, q.E2, 0.15), lerp(q.S, q.E2, 0.9), 11); }
+        else if (m === "antebraco") { capsula(ctx, lerp(q.E, q.M, 0.1), lerp(q.E, q.M, 0.9), 8); capsula(ctx, lerp(q.E2, q.M2, 0.1), lerp(q.E2, q.M2, 0.9), 8); }
+        else if (m === "quadriceps" || m === "posterior") capsula(ctx, lerp(q.H, q.K, 0.08), lerp(q.H, q.K, 0.92), 17);
+        else if (m === "gluteos") elipse(ctx, mv(q.H, frente, -5), 10, 10, 0);
+        else if (m === "panturrilha") capsula(ctx, lerp(q.K, q.A, 0.1), lerp(q.K, q.A, 0.75), 11);
+        else if (m === "abdomen") capsula(ctx, mv(lerp(q.H, q.S, 0.12), frente, 3), mv(lerp(q.H, q.S, 0.5), frente, 3), 12);
+        else if (m === "trapezio") capsula(ctx, q.S, lerp(q.S, q.C, 0.6), 9);
+        else if (m === "lombar") elipse(ctx, mv(lerp(q.H, q.S, 0.2), frente, -6), 8, 5, rot);
+      }
+    });
+  }
+  function destacarFrente(ctx, ex, f) {
+    const { cx, hy, sy } = f;
+    brilho(ctx, () => {
+      for (const m of ex.alvo || []) {
+        if (m === "peito") for (const l of [-1, 1]) elipse(ctx, [cx + l * 8, sy + 11], 8, 6, 0);
+        else if (m === "costas") for (const l of [-1, 1]) elipse(ctx, [cx + l * 14, sy + 24], 4.5, 14, 0);
+        else if (m === "ombros") f.lados.forEach(b => elipse(ctx, b.Sh, 8.5, 8.5, 0));
+        else if (m === "biceps" || m === "triceps") f.lados.forEach(b => capsula(ctx, lerp(b.Sh, b.E, 0.15), lerp(b.Sh, b.E, 0.9), 11));
+        else if (m === "antebraco") f.lados.forEach(b => capsula(ctx, lerp(b.E, b.M, 0.1), lerp(b.E, b.M, 0.9), 8));
+        else if (m === "quadriceps" || m === "posterior") f.pernas.forEach(([H, K]) => capsula(ctx, lerp(H, K, 0.08), lerp(H, K, 0.92), 16));
+        else if (m === "gluteos") for (const l of [-1, 1]) elipse(ctx, [cx + l * 8, hy + 2], 8, 8, 0);
+        else if (m === "panturrilha") f.pernas.forEach(([H, K, A]) => capsula(ctx, lerp(K, A, 0.1), lerp(K, A, 0.8), 11));
+        else if (m === "abdomen") elipse(ctx, [cx, sy + 31], 8, 13, 0);
+        else if (m === "trapezio") for (const l of [-1, 1]) capsula(ctx, [cx + l * 3, sy - 2], [cx + l * 14, sy + 3], 8);
+        else if (m === "lombar") elipse(ctx, [cx, hy - 8], 9, 5, 0);
+      }
+    });
+  }
+
   function desenharLado(ctx, ex, p, escala) {
     const q = poseLado(Object.assign({ anchor: ex.anchor }, p));
     let frente = [-q.cima[1], q.cima[0]];
@@ -495,6 +556,7 @@
     cabeca(ctx, q.C, q.cima, frente);
     perna(ctx, q.H, q.K, q.A, q.P, false);
     braco(ctx, q.S, q.E, q.M, false);
+    destacarLado(ctx, ex, q, frente);
     depois.forEach(f => f());
 
     for (const [tipo, a] of ex.equip) {
@@ -560,6 +622,7 @@
     circulo(ctx, [C[0] - 3.8, C[1]], 1.2, "#1b1410"); circulo(ctx, [C[0] + 3.8, C[1]], 1.2, "#1b1410");
     // braços
     f.lados.forEach(b => braco(ctx, b.Sh, b.E, b.M, false));
+    destacarFrente(ctx, ex, f);
     if (tipos.includes("halter")) f.lados.forEach(b => halterDeitado(ctx, b.M));
     if (tipos.includes("barraFrente")) { const y1 = f.lados[0].M[1], y2 = f.lados[1].M[1];
       linha(ctx, [[f.lados[0].M[0] - 16, y1], [f.lados[1].M[0] + 16, y2]], "#bdbdbd", 4);
@@ -659,5 +722,6 @@
   }
   function parar() { if (animId) cancelAnimationFrame(animId); animId = null; }
 
-  window.Animacoes = { EX, iniciar, parar, desenhar, tem: nome => nome in EX, W, H };
+  for (const [nome, alvo] of Object.entries(ALVO)) if (EX[nome]) EX[nome].alvo = alvo;
+  window.Animacoes = { EX, ALVO, NOME_MUSCULO, iniciar, parar, desenhar, tem: nome => nome in EX, W, H };
 })();

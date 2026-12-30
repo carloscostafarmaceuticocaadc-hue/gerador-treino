@@ -43,3 +43,22 @@ test("todo grupo (exceto Pernas) pode ser clicado no corpo", () => {
   const todos = new Set([...M.corpo("frente").matchAll(/data-musculo="([a-z]+)"/g), ...M.corpo("costas").matchAll(/data-musculo="([a-z]+)"/g)].map(m => m[1]));
   for (const g of M.GRUPOS) if (g.id !== "pernas") assert.ok(todos.has(g.id), `${g.nome} não aparece no desenho`);
 });
+
+test("mini corpo destaca só os músculos pedidos", () => {
+  const svg = M.mini(["peito"]);
+  assert.strictEqual((svg.match(/regiao sel/g) || []).length, 2); // peito esquerdo e direito
+  assert.ok(M.mini(["costas"]).includes('data-musculo="costas"'));
+});
+
+test("todo exercício tem músculo trabalhado válido", () => {
+  const { ALVO } = globalThis.window.Animacoes;
+  for (const ex of EX) {
+    assert.ok(ALVO[ex] && ALVO[ex].length, `"${ex}" sem alvo`);
+    for (const m of ALVO[ex]) assert.ok(M.porId(m), `${ex}: ${m}`);
+  }
+});
+
+test("o músculo trabalhado de cada exercício está no grupo correspondente", () => {
+  const { ALVO } = globalThis.window.Animacoes;
+  for (const ex of EX) for (const m of ALVO[ex]) assert.ok(M.porId(m).exercicios.includes(ex), `${ex} não está em ${m}`);
+});

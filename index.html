@@ -90,6 +90,18 @@
   .tile span { display: block; padding: 10px 12px 12px; font-weight: 600; font-size: .92rem; }
   .tile span small { display: block; color: var(--vermelho2); font-weight: 400; margin-top: 2px; }
   @media (max-width: 860px) { .explorar { grid-template-columns: 1fr; } .grupos { grid-template-columns: repeat(2, 1fr); } }
+  .modal video { width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; display: block; margin: 10px 0; background: #000; object-fit: contain; }
+  .trabalha { margin: 4px 0 8px; font-size: .92rem; }
+  .trabalha b { color: var(--vermelho2); }
+  .tile { position: relative; }
+  .selo-tipo { position: absolute; top: 8px; left: 8px; z-index: 1; background: var(--vermelho); color: #fff; font-size: .68rem; font-weight: 800; letter-spacing: .5px; padding: 3px 9px; border-radius: 999px; }
+  .selo-tipo.mp4 { background: #fff; color: #000; }
+  .mini-corpo { position: absolute; top: 6px; right: 6px; z-index: 1; width: 34px; padding: 3px 4px; border-radius: 8px; background: #000b; border: 1px solid #2c2c2c; }
+  .mini-corpo svg { width: 100%; height: auto; display: block; }
+  .mini-corpo .base { fill: #1d1d1d; stroke: #333; stroke-width: 1; }
+  .mini-corpo path.base { stroke: #1d1d1d; }
+  .mini-corpo .regiao { fill: #3b0a07; stroke: none; }
+  .mini-corpo .regiao.sel { fill: #ff2a1f; }
   .tabela-usuarios th { white-space: nowrap; font-size: .78rem; vertical-align: bottom; }
   .tabela-usuarios td { vertical-align: middle; padding: 6px; }
   .tabela-usuarios input[type=text], .tabela-usuarios input[type=tel], .tabela-usuarios input[type=password], .tabela-usuarios select { padding: 7px 8px; font-size: .88rem; }
@@ -463,7 +475,9 @@
     <button class="fechar" id="fechar" aria-label="Fechar">&times;</button>
     <h2 id="modalTitulo"></h2>
     <canvas id="modalCanvas" width="320" height="240" role="img" aria-label="Animação ilustrativa do exercício"></canvas>
-    <p class="aviso">Animação ilustrativa. Na dúvida sobre a execução, peça ajuda a um profissional.</p>
+    <video id="modalPlayer" class="oculto" controls loop muted playsinline preload="metadata"></video>
+    <p class="trabalha" id="modalTrabalha"></p>
+    <p class="aviso" id="modalAviso">Animação ilustrativa. Na dúvida sobre a execução, peça ajuda a um profissional.</p>
     <strong>Dicas de execução</strong>
     <ul id="modalDicas"></ul>
     <a id="modalVideo" target="_blank" rel="noopener noreferrer">Ver vídeos do exercício no YouTube</a>
@@ -888,8 +902,12 @@ function selecionarGrupo(id) {
     const b = el("button", "tile"); b.type = "button";
     const c = document.createElement("canvas"); c.width = 320; c.height = 240; c.setAttribute("aria-hidden", "true");
     try { Animacoes.desenhar(c.getContext("2d"), nome, 0.56); } catch { /* sem miniatura */ }
-    const t = el("span", "", nome); t.append(el("small", "", "Ver animação"));
-    b.append(c, t);
+    const t = el("span", "", nome); t.append(el("small", "", VIDEOS[nome] ? "Ver vídeo" : "Ver animação"));
+    const alvo = (Animacoes.EX[nome] && Animacoes.EX[nome].alvo) || [];
+    const mini = el("div", "mini-corpo"); mini.setAttribute("aria-hidden", "true"); mini.innerHTML = Musculos.mini(alvo);
+    mini.querySelectorAll("title").forEach(x => x.remove());
+    b.append(el("span", "selo-tipo" + (VIDEOS[nome] ? " mp4" : ""), VIDEOS[nome] ? "MP4" : "ANIMAÇÃO"), mini, c, t);
+    if (alvo.length) t.append(el("small", "", alvo.map(m => Animacoes.NOME_MUSCULO[m]).join(" · ")));
     b.onclick = () => abrirAnimacao({ ex: nome, video: videoDe(nome) });
     tiles.append(b);
   }
@@ -1167,20 +1185,35 @@ $("buscaAluno").oninput = desenharAlunos;
 $("filtroAcesso").onchange = desenharAlunos;
 $("ordemAlunos").onchange = desenharAlunos;
 $("exportar").onclick = exportarCSV;
+let VIDEOS = {};
+fetch("videos/videos.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {}).then(j => {
+  // só aceita caminhos relativos dentro da pasta videos/
+  for (const [nome, arq] of Object.entries(j || {})) if (/^videos\/[A-Za-z0-9._-]+\.mp4$/.test(arq)) VIDEOS[nome] = arq;
+}).catch(() => {});
 let focoAnterior = null;
 function abrirAnimacao(i) {
   focoAnterior = document.activeElement;
   $("modalTitulo").textContent = i.ex;
   const ex = window.Animacoes && Animacoes.EX[i.ex];
   $("modalDicas").replaceChildren(...(ex ? ex.dicas : []).map(d => { const li = document.createElement("li"); li.textContent = d; return li; }));
-  $("modalCanvas").classList.toggle("oculto", !ex);
+  const alvo = (ex && ex.alvo) || [];
+  const trab = $("modalTrabalha"); trab.replaceChildren();
+  if (alvo.length) trab.append("Trabalha: ", Object.assign(document.createElement("b"), { textContent: alvo.map(m => Animacoes.NOME_MUSCULO[m]).join(", ") }));
+  const video = VIDEOS[i.ex], player = $("modalPlayer");
+  player.pause(); player.removeAttribute("src");
+  if (video) { player.src = video; player.load(); }
+  player.classList.toggle("oculto", !video);
+  $("modalCanvas").classList.toggle("oculto", !ex || !!video);
+  $("modalAviso").textContent = video ? "Vídeo do treinador. Na dúvida sobre a execução, peça ajuda a um profissional." : "Animação ilustrativa. Na dúvida sobre a execução, peça ajuda a um profissional.";
   $("modalVideo").href = i.video;
   $("modal").classList.remove("oculto");
-  if (ex) Animacoes.iniciar($("modalCanvas"), i.ex);
+  if (video) player.play().catch(() => {});
+  else if (ex) Animacoes.iniciar($("modalCanvas"), i.ex);
   $("fechar").focus();
 }
 function fecharAnimacao() {
   if (window.Animacoes) Animacoes.parar();
+  $("modalPlayer").pause();
   $("modal").classList.add("oculto");
   if (focoAnterior) focoAnterior.focus();
 }

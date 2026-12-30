@@ -6,7 +6,7 @@
   const GRUPOS = [
     { id: "pernas", nome: "Pernas", junta: ["quadriceps", "posterior", "gluteos", "panturrilha"] },
     { id: "peito", nome: "Peito", exercicios: ["Supino reto", "Supino inclinado com halteres", "Crucifixo", "Crossover na polia"] },
-    { id: "ombros", nome: "Ombros", exercicios: ["Desenvolvimento com halteres", "Elevação lateral", "Elevação frontal", "Face pull"] },
+    { id: "ombros", nome: "Ombros", exercicios: ["Desenvolvimento com halteres", "Elevação lateral", "Elevação frontal", "Face pull", "Supino inclinado com halteres"] },
     { id: "costas", nome: "Costas", exercicios: ["Puxada na frente", "Remada curvada", "Remada baixa", "Pulldown com corda"] },
     { id: "abdomen", nome: "Abdômen", exercicios: ["Prancha abdominal", "Abdominal infra", "Abdominal na polia"] },
     { id: "triceps", nome: "Tríceps", exercicios: ["Tríceps pulley", "Tríceps testa", "Tríceps corda"] },
@@ -70,14 +70,15 @@
     <rect class="base" x="74" y="33" width="12" height="12" rx="3"/>
     <path class="base" d="M58,52 Q80,41 102,52 L98,86 L93,132 Q98,140 100,150 L60,150 Q62,140 67,132 L62,86 Z"/>`;
 
-  function regiao(id, d, rotulo) {
-    return `<path class="regiao" data-musculo="${id}" d="${d}"><title>${rotulo}</title></path>`;
+  function regiao(id, d, rotulo, sel) {
+    return `<path class="regiao${sel && sel.includes(id) ? " sel" : ""}" data-musculo="${id}" d="${d}"><title>${rotulo}</title></path>`;
   }
-  function corpo(vista) {
+  // sel: ids de músculos já destacados (usado nas miniaturas)
+  function corpo(vista, sel) {
     const m = vista === "frente" ? FRENTE : COSTAS;
     const rot = id => porId(id).nome;
-    const lado = m.lado.map(([id, d]) => regiao(id, d, rot(id))).join("");
-    const centro = m.centro.map(([id, d]) => regiao(id, d, rot(id))).join("");
+    const lado = m.lado.map(([id, d]) => regiao(id, d, rot(id), sel)).join("");
+    const centro = m.centro.map(([id, d]) => regiao(id, d, rot(id), sel)).join("");
     return `<svg viewBox="0 0 160 290" role="img" aria-label="Corpo visto ${vista === "frente" ? "de frente" : "de costas"}. Clique em um músculo para ver os exercícios." focusable="false">
       <g class="b">${BASE_CENTRO}<g>${BASE_LADO}</g><g transform="translate(160 0) scale(-1 1)">${BASE_LADO}</g></g>
       <g>${lado}${centro}</g>
@@ -85,6 +86,13 @@
     </svg>`;
   }
 
-  const api = { GRUPOS, porId, corpo };
+  // Mini corpo com os músculos trabalhados, na vista em que aparecem
+  function mini(ids) {
+    const naFrente = new Set(FRENTE.lado.concat(FRENTE.centro).map(r => r[0]));
+    const vista = ids.some(i => naFrente.has(i)) ? "frente" : "costas";
+    return corpo(vista, ids);
+  }
+
+  const api = { GRUPOS, porId, corpo, mini };
   if (typeof module !== "undefined") module.exports = api; else raiz.Musculos = api;
 })(typeof window !== "undefined" ? window : globalThis);

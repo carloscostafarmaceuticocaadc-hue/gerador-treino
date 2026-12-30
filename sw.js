@@ -1,8 +1,8 @@
 // Service worker do Treino Carlos Costa: permite instalar o app e abrir as telas sem internet.
 // Sempre tenta a versão nova na rede primeiro; usa a cópia salva só quando estiver sem conexão.
 // Não guarda nada do Supabase (dados e login) nem de outros sites.
-const VERSAO = "treino-cc-v1";
-const ARQUIVOS = ["./", "index.html", "config.js", "protocolo.js", "animacoes.js", "privacidade.html",
+const VERSAO = "treino-cc-v2";
+const ARQUIVOS = ["./", "index.html", "config.js", "protocolo.js", "animacoes.js", "musculos.js", "privacidade.html",
   "manifest.webmanifest", "logo-256.png", "icone-192.png", "icone-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -17,7 +17,9 @@ self.addEventListener("activate", e => {
 
 self.addEventListener("fetch", e => {
   const req = e.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== self.location.origin) return;
+  if (/\.(mp4|webm)$/i.test(url.pathname) || req.headers.has("range")) return;   // vídeos: deixa o navegador cuidar
   e.respondWith(
     fetch(req)
       .then(resp => {
