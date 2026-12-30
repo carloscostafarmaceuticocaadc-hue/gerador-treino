@@ -36,3 +36,7 @@ As contas da versão web ficam só no navegador (localStorage).
 
 - Página "Usuários": nome, e-mail, WhatsApp, perfil (Aluno ou Administrador), avisar por e-mail, WhatsApp (futuro), ativo e nova senha.
 - Funções no banco: `admin_atualizar_usuario` e `admin_definir_senha` (só administradores). Conta desativada não entra no site nem salva dados.
+
+## Explorar por músculo
+
+- `musculos.js`: 14 grupos musculares, exercícios de cada um e o desenho do corpo (frente e costas) clicável. Testes: `node --test teste-musculos.js`.

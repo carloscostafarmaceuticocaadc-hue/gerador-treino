@@ -62,6 +62,34 @@
   .consentimento { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: .92rem; margin-top: 14px; cursor: pointer; }
   .consentimento input { width: auto; margin-top: 4px; accent-color: var(--vermelho); flex: none; }
   #excluirConta { border-color: #7a0a06; color: var(--suave); }
+  .titulo-pagina h1 em { color: var(--vermelho2); font-family: Georgia, "Times New Roman", serif; font-weight: 400; }
+  .explorar { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 18px; align-items: start; margin-bottom: 18px; }
+  .corpo-card { margin: 0; padding: 18px 14px 14px; }
+  .corpos { display: flex; gap: 6px; justify-content: center; }
+  .corpos figure { margin: 0; flex: 1; max-width: 170px; text-align: center; }
+  .corpos figcaption { font-size: .68rem; letter-spacing: 2px; color: #6b6b6b; margin-top: 4px; }
+  .corpo svg { width: 100%; height: auto; display: block; }
+  .corpo .base { fill: #151515; stroke: #2e2e2e; stroke-width: 1; }
+  .corpo path.base { stroke: #151515; }
+  .corpo .regiao { fill: #4a0a07; stroke: #e10600; stroke-opacity: .55; stroke-width: .8; cursor: pointer; transition: fill .12s; }
+  .corpo .regiao.hover { fill: #a50d06; }
+  .corpo .regiao.sel { fill: #ff2a1f; stroke: #ffb3ae; stroke-opacity: 1; }
+  .nome-musculo { text-align: center; margin-top: 10px; min-height: 1.6em; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 1.35rem; color: var(--vermelho2); }
+  .grupos-titulo { color: #fff; font-size: 1.15rem; margin: 2px 0 12px; }
+  .grupos-titulo span { color: var(--suave); font-size: .8rem; font-weight: 400; margin-left: 8px; }
+  .grupos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .grupo { margin: 0; text-align: left; background: #111; border: 1px solid var(--borda); border-radius: 14px; padding: 34px 14px 14px; color: #fff; font-weight: 700; font-size: 1rem; }
+  .grupo:hover { background: #1a1a1a; border-color: #5a1511; }
+  .grupo.sel { border-color: var(--vermelho); background: #2a0705; }
+  .grupo small { display: block; margin-top: 4px; color: var(--suave); font-weight: 400; font-size: .82rem; }
+  .grupo small i { color: var(--vermelho2); font-family: Georgia, serif; font-size: 1rem; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; }
+  .tile { margin: 0; padding: 0; background: #0f0f0f; border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; text-align: left; color: #fff; }
+  .tile:hover { border-color: var(--vermelho); background: #0f0f0f; }
+  .tile canvas { width: 100%; aspect-ratio: 4 / 3; display: block; }
+  .tile span { display: block; padding: 10px 12px 12px; font-weight: 600; font-size: .92rem; }
+  .tile span small { display: block; color: var(--vermelho2); font-weight: 400; margin-top: 2px; }
+  @media (max-width: 860px) { .explorar { grid-template-columns: 1fr; } .grupos { grid-template-columns: repeat(2, 1fr); } }
   .tabela-usuarios th { white-space: nowrap; font-size: .78rem; vertical-align: bottom; }
   .tabela-usuarios td { vertical-align: middle; padding: 6px; }
   .tabela-usuarios input[type=text], .tabela-usuarios input[type=tel], .tabela-usuarios input[type=password], .tabela-usuarios select { padding: 7px 8px; font-size: .88rem; }
@@ -190,6 +218,8 @@
       <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>Meu protocolo</button>
     <button type="button" class="menu-item" data-pagina="treino">
       <svg viewBox="0 0 24 24"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg>Meu treino</button>
+    <button type="button" class="menu-item" data-pagina="musculos">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2.3"/><path d="M8 9h8l1.5 5-2 .5L14 21h-4l-1.5-6.5-2-.5z"/></svg>Explorar por músculo</button>
     <div id="menuAdmin" class="oculto">
       <div class="menu-secao">ADMINISTRAÇÃO</div>
       <button type="button" class="menu-item" data-pagina="alunos">
@@ -331,6 +361,29 @@
     <div id="plano"></div>
   </section>
 
+  <!-- Explorar por músculo -->
+  <section id="pagMusculos" class="pagina oculto">
+    <div class="titulo-pagina"><h1>Explorar por <em>músculo</em></h1><p>Toque no corpo ou escolha um grupo para ver os exercícios e as animações.</p></div>
+    <div class="explorar">
+      <div class="card corpo-card">
+        <div class="corpos">
+          <figure><div id="corpoFrente" class="corpo"></div><figcaption>FRENTE</figcaption></figure>
+          <figure><div id="corpoCostas" class="corpo"></div><figcaption>COSTAS</figcaption></figure>
+        </div>
+        <div class="nome-musculo" id="nomeMusculo" aria-live="polite">Toque em um músculo</div>
+      </div>
+      <div>
+        <h2 class="grupos-titulo">Grupos musculares <span id="contaGrupos"></span></h2>
+        <div class="grupos" id="gruposMusculos"></div>
+      </div>
+    </div>
+    <div class="card oculto" id="exerciciosMusculo" tabindex="-1">
+      <h2 id="tituloMusculo"></h2>
+      <p class="aviso" id="subtituloMusculo"></p>
+      <div class="tiles" id="tilesExercicios"></div>
+    </div>
+  </section>
+
   <!-- Minha senha e conta -->
   <section id="pagSenha" class="pagina conteudo oculto">
     <div class="titulo-pagina"><h1>Minha senha</h1><p>Troque sua senha e gerencie seus dados</p></div>
@@ -421,6 +474,7 @@
 <script src="config.js"></script>
 <script src="protocolo.js"></script>
 <script src="animacoes.js"></script>
+<script src="musculos.js"></script>
 <script>
 "use strict";
 const CANAL = "https://www.youtube.com/@renatocariani";
@@ -517,7 +571,7 @@ function mostrar(tela) {
 }
 
 // ---------- navegação do menu lateral ----------
-const PAGINAS = { avaliacao: "pagAvaliacao", protocolo: "pagProtocolo", treino: "pagTreino", alunos: "pagAlunos", usuarios: "pagUsuarios", senha: "pagSenha" };
+const PAGINAS = { avaliacao: "pagAvaliacao", protocolo: "pagProtocolo", treino: "pagTreino", musculos: "pagMusculos", alunos: "pagAlunos", usuarios: "pagUsuarios", senha: "pagSenha" };
 let paginaAtual = "protocolo";
 function irPara(pagina, rolar = true) {
   if (!PAGINAS[pagina] || (["alunos", "usuarios"].includes(pagina) && !ehAdmin)) pagina = "protocolo";
@@ -810,6 +864,67 @@ function desenharProtocolo(raiz, a, nome, doProprioAluno) {
   }
   raiz.append(c3);
 }
+
+// ---------- explorar por músculo ----------
+let grupoSelecionado = null;
+const videoDe = nome => `${CANAL}/search?query=${encodeURIComponent(nome).replace(/%20/g, "+")}`;
+const regioesDe = id => document.querySelectorAll(`#pagMusculos .regiao[data-musculo="${id}"]`);
+
+function marcarRegioes(classe, ids, ligado) {
+  for (const id of ids) regioesDe(id).forEach(r => r.classList.toggle(classe, ligado));
+}
+function selecionarGrupo(id) {
+  if (grupoSelecionado) marcarRegioes("sel", Musculos.porId(grupoSelecionado).regioes, false);
+  grupoSelecionado = id;
+  const g = Musculos.porId(id);
+  marcarRegioes("sel", g.regioes, true);
+  document.querySelectorAll("#gruposMusculos .grupo").forEach(b => { b.classList.toggle("sel", b.dataset.grupo === id); b.setAttribute("aria-pressed", String(b.dataset.grupo === id)); });
+  $("nomeMusculo").textContent = g.nome;
+
+  $("tituloMusculo").textContent = g.nome;
+  $("subtituloMusculo").textContent = `${g.exercicios.length} exercício(s). Toque em um exercício para ver a animação e as dicas de execução.`;
+  const tiles = $("tilesExercicios"); tiles.replaceChildren();
+  for (const nome of g.exercicios) {
+    const b = el("button", "tile"); b.type = "button";
+    const c = document.createElement("canvas"); c.width = 320; c.height = 240; c.setAttribute("aria-hidden", "true");
+    try { Animacoes.desenhar(c.getContext("2d"), nome, 0.56); } catch { /* sem miniatura */ }
+    const t = el("span", "", nome); t.append(el("small", "", "Ver animação"));
+    b.append(c, t);
+    b.onclick = () => abrirAnimacao({ ex: nome, video: videoDe(nome) });
+    tiles.append(b);
+  }
+  $("exerciciosMusculo").classList.remove("oculto");
+  $("exerciciosMusculo").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function montarMusculos() {
+  $("corpoFrente").innerHTML = Musculos.corpo("frente");
+  $("corpoCostas").innerHTML = Musculos.corpo("costas");
+  $("contaGrupos").textContent = `${Musculos.GRUPOS.length} grupos`;
+  const caixa = $("gruposMusculos");
+  for (const g of Musculos.GRUPOS) {
+    const b = el("button", "grupo", g.nome); b.type = "button"; b.dataset.grupo = g.id; b.setAttribute("aria-pressed", "false");
+    const n = el("small"); n.innerHTML = `<i></i> exercícios`; n.firstChild.textContent = g.exercicios.length;
+    b.append(n);
+    b.onclick = () => selecionarGrupo(g.id);
+    b.onmouseenter = () => marcarRegioes("hover", g.regioes, true);
+    b.onmouseleave = () => marcarRegioes("hover", g.regioes, false);
+    caixa.append(b);
+  }
+  for (const corpo of [$("corpoFrente"), $("corpoCostas")]) {
+    corpo.addEventListener("click", e => { const r = e.target.closest("[data-musculo]"); if (r) selecionarGrupo(r.dataset.musculo); });
+    corpo.addEventListener("mouseover", e => {
+      const r = e.target.closest("[data-musculo]");
+      document.querySelectorAll("#pagMusculos .regiao.hover").forEach(x => x.classList.remove("hover"));
+      if (r) { marcarRegioes("hover", [r.dataset.musculo], true); $("nomeMusculo").textContent = Musculos.porId(r.dataset.musculo).nome; }
+    });
+    corpo.addEventListener("mouseleave", () => {
+      document.querySelectorAll("#pagMusculos .regiao.hover").forEach(x => x.classList.remove("hover"));
+      $("nomeMusculo").textContent = grupoSelecionado ? Musculos.porId(grupoSelecionado).nome : "Toque em um músculo";
+    });
+  }
+}
+montarMusculos();
 
 // ---------- usuários (administrador) ----------
 let usuarios = [];
